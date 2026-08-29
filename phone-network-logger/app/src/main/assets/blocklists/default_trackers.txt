@@ -1,0 +1,52 @@
+# Starter tracker/ad blocklist (hosts format or bare domains, one per line).
+# Blocking is done by DNS sinkholing: any lookup for a listed domain (or a
+# subdomain of it) returns NXDOMAIN, so the connection is never made.
+#
+# This is a small illustrative seed. In Settings you can add full community
+# lists (StevenBlack, AdGuard, Disconnect, etc.) by URL and refresh them.
+#
+# Format accepted per line:
+#   0.0.0.0 tracker.example.com   <- hosts format, IP is ignored
+#   tracker.example.com           <- bare domain
+#   # comment                     <- ignored
+
+# --- Analytics / telemetry ---
+0.0.0.0 google-analytics.com
+0.0.0.0 www.google-analytics.com
+0.0.0.0 ssl.google-analytics.com
+0.0.0.0 analytics.google.com
+0.0.0.0 app-measurement.com
+0.0.0.0 firebase-settings.crashlytics.com
+0.0.0.0 crashlyticsreports-pa.googleapis.com
+0.0.0.0 mobile.pipe.aria.microsoft.com
+0.0.0.0 browser.events.data.microsoft.com
+
+# --- Advertising ---
+0.0.0.0 doubleclick.net
+0.0.0.0 googlesyndication.com
+0.0.0.0 googleadservices.com
+0.0.0.0 pagead2.googlesyndication.com
+0.0.0.0 ads.yahoo.com
+0.0.0.0 adservice.google.com
+0.0.0.0 amazon-adsystem.com
+0.0.0.0 ad.doubleclick.net
+
+# --- Social / cross-site trackers ---
+0.0.0.0 graph.facebook.com
+0.0.0.0 connect.facebook.net
+0.0.0.0 an.facebook.com
+0.0.0.0 analytics.tiktok.com
+0.0.0.0 ads.tiktok.com
+0.0.0.0 business-api.tiktok.com
+
+# --- Mobile SDK trackers ---
+0.0.0.0 api.branch.io
+0.0.0.0 app.adjust.com
+0.0.0.0 api.amplitude.com
+0.0.0.0 api.mixpanel.com
+0.0.0.0 sdk.iad-01.braze.com
+0.0.0.0 e.crashlytics.com
+0.0.0.0 settings.crashlytics.com
+0.0.0.0 flurry.com
+0.0.0.0 data.flurry.com
+0.0.0.0 in.appcenter.ms

@@ -50,6 +50,12 @@ A browser chat app powered by Claude Managed Agents and Vercel's Chat SDK. This 
 
 [Go to Managed Agents Chat SDK Quickstart](./managed-agents/chat-sdk)
 
+### Phone Network Logger
+
+A root-free Android app that logs the network activity of every app on your phone and blocks trackers, using a local `VpnService` to inspect DNS on-device. It attributes each lookup to the owning app, sinkholes trackers via community blocklists, and inventories which installed apps hold sensitive permissions (microphone, camera, location, storage, remote-control capabilities). The README is explicit about what a sandboxed Android app can and cannot observe.
+
+[Go to Phone Network Logger Quickstart](./phone-network-logger)
+
 ## General Usage
 
 Each quickstart project comes with its own README and setup instructions. Generally, you'll follow these steps:
