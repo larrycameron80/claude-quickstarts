@@ -37,4 +37,7 @@ object EventKind {
 object EventCategory {
     const val TRACKER = "TRACKER"
     const val NORMAL = "NORMAL"
+
+    /** Blocked because the user set a full-block rule on the owning app. */
+    const val APP_BLOCKED = "APP_BLOCKED"
 }

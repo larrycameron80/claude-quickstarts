@@ -22,6 +22,9 @@ TrackerControl, Blokada, and Pi-hole-style DNS filters.
 | **Log all network activity** | ✅ Working (DNS layer) | Every domain every app resolves is captured, attributed to the app, and stored on-device. In practice this reveals essentially every server each app talks to. |
 | **Block all trackers** | ✅ Working | DNS sinkholing: a lookup that matches the blocklist returns `NXDOMAIN`, so the connection is never made. Bundled starter list + any community hosts-lists you add (StevenBlack, AdGuard, …). |
 | **Per-app attribution** | ✅ Working (Android 10+) | Uses `ConnectivityManager.getConnectionOwnerUid` to map each flow to the owning app. |
+| **Per-app block / bypass rules** | ✅ Working | In Settings, fully block an app's DNS (a network cut) or bypass tracker filtering for a trusted app. |
+| **Encrypted upstream (DNS-over-HTTPS)** | ✅ Working | Choose plaintext UDP resolvers or a DoH endpoint (Cloudflare / Google / Quad9 / custom). Lookups are still logged and filtered locally first. |
+| **Export the log** | ✅ Working | Export the captured events to CSV and share via the Android share sheet. |
 | **Detect who *can* use mic / camera / storage / location** | ✅ Working | The Privacy tab scans every installed app and lists the sensitive permissions it holds, ranked by risk. |
 | **Detect "remote access" capability** | ⚠️ Partial | We flag apps holding accessibility, screen-capture, overlay, device-admin, or install-packages permissions — the realistic signals of remote-control/spyware capability. |
 | **Detect the *moment* another app turns on the mic/camera** | ❌ Not possible without root | Live cross-app sensor monitoring needs the privileged `WATCH_APPOPS` permission, which Play does not grant to normal apps. Use Android 12+'s status-bar privacy indicators and the system Privacy Dashboard (there's a shortcut button in-app). |
@@ -68,9 +71,10 @@ app entirely** and your connection is never bottlenecked or broken.
 | `vpn/Ip.kt` | IPv4/UDP parse + build + checksums (unit-tested). |
 | `vpn/Dns.kt` | DNS question parsing, `NXDOMAIN` synthesis, A-record extraction (unit-tested). |
 | `blocklist/Blocklist.kt` / `BlocklistManager.kt` | Hosts-list parsing, subdomain matching, remote source fetch + cache. |
+| `settings/SettingsManager.kt` | Upstream resolver config (UDP / DoH) and per-app block/bypass rules. |
 | `privacy/PermissionScanner.kt` | Static per-app sensitive-permission inventory. |
-| `data/` | Room entity, DAO, database, UID→app resolver. |
-| `ui/` + `MainActivity.kt` | Jetpack Compose UI: Dashboard, Traffic, Trackers, Privacy. |
+| `data/` | Room entity, DAO, database, UID→app resolver, CSV `LogExporter`. |
+| `ui/` + `MainActivity.kt` | Jetpack Compose UI: Dashboard, Traffic, Trackers, Privacy, Settings. |
 
 ---
 

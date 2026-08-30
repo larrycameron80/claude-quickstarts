@@ -21,6 +21,8 @@ import com.quickstart.netlogger.data.ConnectionEvent
 import com.quickstart.netlogger.data.EventCategory
 import com.quickstart.netlogger.data.EventKind
 import com.quickstart.netlogger.data.AppDatabase
+import com.quickstart.netlogger.settings.ResolverMode
+import com.quickstart.netlogger.settings.SettingsManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,8 +37,10 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.ThreadPoolExecutor
+import javax.net.ssl.HttpsURLConnection
 
 /**
  * The capture engine.
@@ -68,6 +72,7 @@ class NetLoggerVpnService : VpnService() {
     private lateinit var connectivity: ConnectivityManager
     private lateinit var appResolver: AppInfoResolver
     private lateinit var blocklistManager: BlocklistManager
+    private lateinit var settings: SettingsManager
     private val dao by lazy { AppDatabase.get(this).eventDao() }
 
     private val writeLock = Any()
@@ -78,6 +83,7 @@ class NetLoggerVpnService : VpnService() {
         connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         appResolver = AppInfoResolver(this)
         blocklistManager = BlocklistManager.get(this)
+        settings = SettingsManager.get(this)
         createNotificationChannel()
     }
 
@@ -152,8 +158,28 @@ class NetLoggerVpnService : VpnService() {
         val domain = question?.name ?: return
         val uid = resolveUid(udp)
         val identity = appResolver.resolve(uid)
+        val pkg = identity.packageName
 
-        val blocked = blocklistManager.isBlockingEnabled() &&
+        // Per-app full block: sinkhole every lookup this app makes.
+        if (pkg != null && settings.isAppBlocked(pkg)) {
+            writeResponse(udp, Dns.buildNxDomain(udp.payload))
+            logEvent(
+                kind = EventKind.DNS_BLOCKED,
+                domain = domain,
+                uid = uid,
+                pkg = pkg,
+                label = identity.label,
+                remote = null,
+                blocked = true,
+                category = EventCategory.APP_BLOCKED,
+            )
+            return
+        }
+
+        // Bypassed apps skip tracker filtering entirely.
+        val bypassed = pkg != null && settings.isAppBypassed(pkg)
+        val blocked = !bypassed &&
+            blocklistManager.isBlockingEnabled() &&
             blocklistManager.current().isBlocked(domain)
 
         if (blocked) {
@@ -163,7 +189,7 @@ class NetLoggerVpnService : VpnService() {
                 kind = EventKind.DNS_BLOCKED,
                 domain = domain,
                 uid = uid,
-                pkg = identity.packageName,
+                pkg = pkg,
                 label = identity.label,
                 remote = null,
                 blocked = true,
@@ -201,7 +227,15 @@ class NetLoggerVpnService : VpnService() {
     }
 
     private fun forwardUpstream(query: ByteArray): ByteArray? {
-        for (resolver in UPSTREAM_RESOLVERS) {
+        val config = settings.currentResolver()
+        return when (config.mode) {
+            ResolverMode.DOH -> forwardDoh(query, config.dohUrl)
+            ResolverMode.UDP -> forwardUdp(query, config.udpServers)
+        }
+    }
+
+    private fun forwardUdp(query: ByteArray, servers: List<String>): ByteArray? {
+        for (resolver in servers) {
             val response = runCatching {
                 DatagramSocket().use { socket ->
                     protect(socket)
@@ -217,6 +251,27 @@ class NetLoggerVpnService : VpnService() {
             if (response != null) return response
         }
         return null
+    }
+
+    /**
+     * RFC 8484 DNS-over-HTTPS: POST the raw DNS wire query as application/dns-message and
+     * read back the wire response. Because only the virtual DNS server IP is routed into
+     * the TUN, this HTTPS request travels over the normal network and does not loop back.
+     */
+    private fun forwardDoh(query: ByteArray, url: String): ByteArray? {
+        return runCatching {
+            val conn = (URL(url).openConnection() as HttpsURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 5_000
+                readTimeout = 5_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/dns-message")
+                setRequestProperty("Accept", "application/dns-message")
+            }
+            conn.outputStream.use { it.write(query) }
+            if (conn.responseCode !in 200..299) return null
+            conn.inputStream.use { it.readBytes() }
+        }.getOrNull()
     }
 
     private fun writeResponse(query: Ip.Udp4, dnsResponse: ByteArray) {
@@ -329,7 +384,6 @@ class NetLoggerVpnService : VpnService() {
 
         private const val LOCAL_ADDRESS = "10.111.222.3"
         private const val VIRTUAL_DNS = "10.111.222.2"
-        private val UPSTREAM_RESOLVERS = listOf("1.1.1.1", "8.8.8.8")
 
         private val _runningState = MutableStateFlow(false)
         val runningState: StateFlow<Boolean> = _runningState.asStateFlow()

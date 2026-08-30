@@ -61,6 +61,9 @@ interface EventDao {
     )
     fun topBlockedDomains(limit: Int = 100): Flow<List<DomainCount>>
 
+    @Query("SELECT * FROM events ORDER BY timestamp ASC")
+    suspend fun all(): List<ConnectionEvent>
+
     @Query("DELETE FROM events")
     suspend fun clear()
 

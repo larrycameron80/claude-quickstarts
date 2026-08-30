@@ -32,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,6 +53,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.quickstart.netlogger.data.ConnectionEvent
 import com.quickstart.netlogger.privacy.AppPermissionInfo
 import com.quickstart.netlogger.privacy.SensitiveCategory
+import com.quickstart.netlogger.settings.ResolverMode
+import com.quickstart.netlogger.settings.SettingsManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -147,6 +150,7 @@ fun DashboardScreen(
 fun TrafficScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val events by vm.recentEvents.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().padding(16.dp, 16.dp, 16.dp, 4.dp),
@@ -154,7 +158,10 @@ fun TrafficScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             ScreenTitle("Traffic log")
-            TextButton(onClick = { vm.clearLogs() }) { Text("Clear") }
+            Row {
+                TextButton(onClick = { vm.exportLogs(context) }, enabled = events.isNotEmpty()) { Text("Export") }
+                TextButton(onClick = { vm.clearLogs() }) { Text("Clear") }
+            }
         }
         if (events.isEmpty()) {
             EmptyState("No DNS activity captured yet.\nStart capture from the Dashboard.")
@@ -484,6 +491,157 @@ private fun categoryColor(category: SensitiveCategory): Color = when (category) 
     SensitiveCategory.REMOTE_CONTROL -> Color(0xFFB4234B)
     SensitiveCategory.LOCATION, SensitiveCategory.SMS, SensitiveCategory.CONTACTS -> Color(0xFFE08600)
     else -> MaterialTheme.colorScheme.primary
+}
+
+/* ---------------------------------------------------------------------------
+ * Settings: upstream resolver + per-app rules
+ * ------------------------------------------------------------------------- */
+
+@Composable
+fun SettingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
+    val resolver by vm.resolver.collectAsStateWithLifecycle()
+    val blockedApps by vm.blockedApps.collectAsStateWithLifecycle()
+    val bypassedApps by vm.bypassedApps.collectAsStateWithLifecycle()
+    val apps by vm.trafficByApp.collectAsStateWithLifecycle()
+    var udpText by rememberSaveable(resolver.mode) { mutableStateOf(resolver.udpServers.joinToString(", ")) }
+    var dohText by rememberSaveable(resolver.mode) { mutableStateOf(resolver.dohUrl) }
+
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { ScreenTitle("Settings") }
+
+        item { SectionHeader("Upstream resolver") }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(8.dp)) {
+                    ResolverOption(
+                        selected = resolver.mode == ResolverMode.UDP,
+                        title = "Plaintext DNS (UDP)",
+                        subtitle = "Fast, unencrypted",
+                        onClick = { vm.setResolver(resolver.copy(mode = ResolverMode.UDP)) },
+                    )
+                    if (resolver.mode == ResolverMode.UDP) {
+                        OutlinedTextField(
+                            value = udpText,
+                            onValueChange = { udpText = it },
+                            label = { Text("Resolver IPs (comma-separated)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        )
+                        Button(
+                            onClick = {
+                                val servers = udpText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                                if (servers.isNotEmpty()) vm.setResolver(resolver.copy(udpServers = servers))
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        ) { Text("Save resolvers") }
+                    }
+
+                    ResolverOption(
+                        selected = resolver.mode == ResolverMode.DOH,
+                        title = "DNS-over-HTTPS",
+                        subtitle = "Encrypted; hides lookups from the network",
+                        onClick = { vm.setResolver(resolver.copy(mode = ResolverMode.DOH)) },
+                    )
+                    if (resolver.mode == ResolverMode.DOH) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            SettingsManager.DOH_PRESETS.forEach { (name, url) ->
+                                FilterChip(
+                                    selected = dohText == url,
+                                    onClick = { dohText = url; vm.setResolver(resolver.copy(dohUrl = url)) },
+                                    label = { Text(name) },
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = dohText,
+                            onValueChange = { dohText = it },
+                            label = { Text("DoH endpoint URL") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        )
+                        Button(
+                            onClick = { if (dohText.isNotBlank()) vm.setResolver(resolver.copy(dohUrl = dohText.trim())) },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        ) { Text("Save endpoint") }
+                    }
+                }
+            }
+        }
+
+        item { SectionHeader("Per-app rules") }
+        item {
+            Text(
+                "Block cuts an app's network at the DNS layer; Bypass exempts it from tracker " +
+                    "filtering. Apps appear here once they've made a lookup.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            )
+        }
+
+        val ruleApps = apps.filter { it.packageName != null }
+        if (ruleApps.isEmpty()) {
+            item {
+                Text(
+                    "No apps observed yet. Start capture and use your phone.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                )
+            }
+        } else {
+            items(ruleApps, key = { it.packageName!! }) { app ->
+                val pkg = app.packageName!!
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(app.appLabel ?: pkg, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${app.total} lookups · ${app.blocked} blocked",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = pkg in blockedApps,
+                                onClick = { vm.setAppBlocked(pkg, pkg !in blockedApps) },
+                                label = { Text("Block") },
+                            )
+                            FilterChip(
+                                selected = pkg in bypassedApps,
+                                onClick = { vm.setAppBypassed(pkg, pkg !in bypassedApps) },
+                                label = { Text("Bypass") },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResolverOption(selected: Boolean, title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Spacer(Modifier.size(4.dp))
+        Column {
+            Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            )
+        }
+    }
 }
 
 /* ---------------------------------------------------------------------------

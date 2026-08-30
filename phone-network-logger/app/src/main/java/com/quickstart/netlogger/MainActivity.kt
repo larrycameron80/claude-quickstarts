@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -34,6 +35,7 @@ import com.quickstart.netlogger.ui.DashboardScreen
 import com.quickstart.netlogger.ui.MainViewModel
 import com.quickstart.netlogger.ui.PrivacyScreen
 import com.quickstart.netlogger.ui.PrivacyViewModel
+import com.quickstart.netlogger.ui.SettingsScreen
 import com.quickstart.netlogger.ui.TrackersScreen
 import com.quickstart.netlogger.ui.TrafficScreen
 import com.quickstart.netlogger.ui.theme.NetLoggerTheme
@@ -102,6 +104,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     TRAFFIC("Traffic", Icons.Filled.Wifi),
     TRACKERS("Trackers", Icons.Filled.Block),
     PRIVACY("Privacy", Icons.Filled.PrivacyTip),
+    SETTINGS("Settings", Icons.Filled.Settings),
 }
 
 @Composable
@@ -133,6 +136,7 @@ private fun NetLoggerRoot(
             Tab.TRAFFIC -> TrafficScreen(mainViewModel, content)
             Tab.TRACKERS -> TrackersScreen(mainViewModel, content)
             Tab.PRIVACY -> PrivacyScreen(privacyViewModel, content)
+            Tab.SETTINGS -> SettingsScreen(mainViewModel, content)
         }
     }
 }
