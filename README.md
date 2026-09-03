@@ -50,6 +50,12 @@ A browser chat app powered by Claude Managed Agents and Vercel's Chat SDK. This 
 
 [Go to Managed Agents Chat SDK Quickstart](./managed-agents/chat-sdk)
 
+### Growth OS
+
+A unified, verifiable, model-agnostic AI Growth Operating System, built from a sourced competitive gap analysis of a typical AI-automation agency. This project demonstrates an event-sourcing architecture where a single tamper-evident (hash-chained) event log is the source of truth for 360° contact views, provenanced metrics (every KPI carries its formula, inputs, and source events), and a governed cross-channel orchestrator whose consent guard is authoritative over the model. It runs fully offline with a deterministic provider and swaps to a live Claude model by changing one provider.
+
+[Go to Growth OS Quickstart](./growth-os)
+
 ## General Usage
 
 Each quickstart project comes with its own README and setup instructions. Generally, you'll follow these steps:
