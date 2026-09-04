@@ -3,6 +3,48 @@
 All notable changes to the Quantus Growth OS quickstart are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.0] — 2026-09-04
+
+Second wave: closed real holes in the v0.1 gap claims and added six capabilities
+(gaps 8–13) surfaced by an adversarial review of the build itself. Suite grows
+from 25 to 60 tests; the demo grows to 11 sections.
+
+### Added
+
+- **Integrity hardening (Gap 3):** `core/crypto.ts` — Merkle root plus a keyed,
+  HMAC-signed checkpoint (`signCheckpoint`/`verifyCheckpoint`) so even a fully
+  re-hashed forgery is detected without the signing key.
+- **Compliance policy engine (Gap 4):** `compliance/policy.ts` — consent TTL,
+  FTC Telemarketing Sales Rule 8 a.m.–9 p.m. calling window, frequency caps, and
+  suppression / Do-Not-Contact; optionally authoritative over the orchestrator.
+- **Ingestion validation gate (Gap 11):** `core/validation.ts` + `EventStore`
+  now reject malformed or duplicate events at append time (opt-out via options).
+- **Portable, verifiable export (Gap 12):** `core/portability.ts` —
+  `exportLog`/`importLog`/`roundTrip` preserve hashes and re-verify a checkpoint.
+- **Identity resolution (Gap 8):** `domain/identity.ts` — union-find dedupe over
+  shared, normalized email/phone.
+- **Multi-touch attribution (Gap 9):** `metrics/attribution.ts` — first-touch,
+  last-touch, linear, and time-decay models with provenance.
+- **Unit economics (Gap 10):** `metrics/economics.ts` — ARPU, LTV, CAC, LTV:CAC,
+  sales-cycle length, and acquisition cohorts (assumptions stated).
+- **SLOs & error budgets (Gap 7):** `reliability/slo.ts` — p95 latency and
+  resolution-rate objectives with attainment and remaining budget.
+- **Orchestrator eval harness (Gap 13):** `orchestration/eval.ts` — asserts the
+  no-un-consented-outbound safety invariant (proven against an adversarial
+  provider), plus coverage, auditability, and scenario scoring.
+- New tests: `crypto`, `validation`, `portability`, `identity`, `attribution`,
+  `economics`, `policy`, `slo`, `eval`.
+
+### Changed
+
+- `EventStore` constructor takes an options object (`{ validate, maxFutureSkewMs }`,
+  validation on by default) and gains `EventStore.fromSnapshot` and
+  `EventStore.verifyChain`.
+- `Orchestrator` accepts an optional `PolicyEngine`; decisions now carry the full
+  policy ruling.
+- `GAP_ANALYSIS.md` documents gaps 8–13 and the v0.2 hardening; README and the
+  demo updated accordingly.
+
 ## [0.1.0] — 2026-09-03
 
 ### Added

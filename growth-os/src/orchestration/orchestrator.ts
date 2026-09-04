@@ -20,6 +20,7 @@ import type { Channel } from "../core/types";
 import { projectContact, type ContactProfile } from "../domain/contacts";
 import { canContact, type ConsentDecision } from "../domain/consent";
 import { redact } from "../governance/pii";
+import type { PolicyEngine, PolicyDecision } from "../compliance/policy";
 import type { ModelProvider, NextBestAction } from "./provider";
 
 const SYSTEM_PROMPT = [
@@ -35,6 +36,8 @@ export interface OrchestrationDecision {
   recommendation: NextBestAction;
   /** The governance ruling on the recommended channel. */
   consent: ConsentDecision | null;
+  /** The full policy ruling, when a PolicyEngine is configured. */
+  policy: PolicyDecision | null;
   /** Whether the recommendation was allowed to stand. */
   allowed: boolean;
   /** The action that will actually be taken after governance. */
@@ -51,6 +54,12 @@ export interface OrchestratorOptions {
   /** Inject a deterministic id/clock in tests. */
   idFactory?: () => string;
   now?: () => Date;
+  /**
+   * Optional full compliance policy. When set, it is authoritative over the
+   * recommended channel (consent + freshness + quiet hours + frequency + DNC).
+   * When unset, the basic consent guard applies.
+   */
+  policy?: PolicyEngine;
 }
 
 export class Orchestrator {
@@ -98,16 +107,33 @@ export class Orchestrator {
 
     // Governance is authoritative over the model.
     let consent: ConsentDecision | null = null;
+    let policy: PolicyDecision | null = null;
     let allowed = true;
+    let reason = "";
     let effectiveAction = recommendation.action;
     let effectiveChannel = recommendation.targetChannel;
 
     if (recommendation.targetChannel) {
       consent = canContact(profile.consent, recommendation.targetChannel);
-      allowed = consent.allowed;
+      if (this.opts.policy) {
+        // Full policy is authoritative: consent + freshness + quiet hours +
+        // frequency cap + suppression.
+        policy = this.opts.policy.evaluate({
+          contactId,
+          channel: recommendation.targetChannel,
+          at: this.opts.now?.() ?? new Date(),
+        });
+        allowed = policy.allowed;
+        reason = allowed
+          ? "all policy rules passed"
+          : `blocked by ${policy.blockedBy}: ${policy.results.find((r) => !r.ok)?.detail}`;
+      } else {
+        allowed = consent.allowed;
+        reason = consent.reason;
+      }
       if (!allowed) {
         // Downgrade to a compliant, non-outbound action instead of the block.
-        effectiveAction = `HELD (consent): ${recommendation.action}`;
+        effectiveAction = `HELD (${policy?.blockedBy ?? "consent"}): ${recommendation.action}`;
         effectiveChannel = null;
       }
     }
@@ -124,7 +150,7 @@ export class Orchestrator {
       allowed,
       rationale: allowed
         ? recommendation.rationale
-        : `${recommendation.rationale} | Overridden by governance: ${consent?.reason}`,
+        : `${recommendation.rationale} | Overridden by governance: ${reason}`,
       provider: this.provider.name,
       source: { system: "orchestrator", note: `provider=${this.provider.name}` },
     });
@@ -133,6 +159,7 @@ export class Orchestrator {
       contactId,
       recommendation,
       consent,
+      policy,
       allowed,
       effectiveAction,
       effectiveChannel,

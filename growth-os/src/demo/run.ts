@@ -9,9 +9,18 @@
  */
 import { buildSeededStore } from "./seed";
 import { projectAllContacts } from "../domain/contacts";
+import { resolveIdentities } from "../domain/identity";
 import { MetricsEngine } from "../metrics/engine";
+import { attributionTable } from "../metrics/attribution";
+import { economics } from "../metrics/economics";
+import { evaluateSlos } from "../reliability/slo";
+import { PolicyEngine } from "../compliance/policy";
 import { Orchestrator } from "../orchestration/orchestrator";
+import { runOrchestratorEval } from "../orchestration/eval";
+import { MockProvider } from "../orchestration/mockProvider";
 import { resolveProvider } from "../orchestration/anthropicProvider";
+import { signCheckpoint, verifyCheckpoint } from "../core/crypto";
+import { roundTrip } from "../core/portability";
 
 function hr(title: string): void {
   console.log(`\n${"─".repeat(72)}\n${title}\n${"─".repeat(72)}`);
@@ -59,7 +68,85 @@ async function main(): Promise<void> {
     );
   }
 
-  hr("5. TAMPER-EVIDENCE — mutating history is detectable");
+  hr("5. IDENTITY RESOLUTION — dedupe so the 360° view is real");
+  const identity = resolveIdentities(store);
+  console.log(
+    `Raw contacts: ${store.contactIds().length}  →  resolved identities: ${identity.clusters.length}  (removed ${identity.duplicatesRemoved} duplicate)`,
+  );
+  for (const c of identity.clusters.filter((c) => c.contactIds.length > 1)) {
+    console.log(
+      `  merged ${c.contactIds.join(" + ")}  via shared ${
+        c.phones.length ? `phone ${c.phones.join(",")}` : `email ${c.emails.join(",")}`
+      }`,
+    );
+  }
+
+  hr("6. MULTI-TOUCH ATTRIBUTION — replacing blended ROAS with named models");
+  for (const a of attributionTable(store)) {
+    const split = a.byChannel.map((c) => `${c.channel} ${c.display}`).join(", ");
+    console.log(`  ${a.model.padEnd(12)} → ${split || "(none)"}`);
+  }
+
+  hr("7. UNIT ECONOMICS — the numbers agencies skip");
+  const econ = economics(store);
+  console.log(
+    `  ARPU ${econ.display.arpu} · LTV ${econ.display.ltv} · CAC ${econ.display.cac} · LTV:CAC ${econ.display.ltvCac} · avg sales cycle ${econ.display.salesCycle}`,
+  );
+  console.log("  Acquisition cohorts:");
+  for (const row of econ.cohorts) {
+    console.log(`    ${row.cohortMonth}: ${row.won}/${row.identified} won (${(row.winRate * 100).toFixed(0)}%)`);
+  }
+
+  hr("8. SLOs & ERROR BUDGETS — reliability as a distribution, not a claim");
+  for (const s of evaluateSlos(store)) {
+    console.log(
+      `  ${s.met ? "✅" : "❌"} ${s.objective}  |  actual ${s.actualDisplay}  |  ${s.errorBudgetDisplay}  (n=${s.sampleSize})`,
+    );
+  }
+
+  hr("9. COMPLIANCE POLICY — consent freshness, quiet hours, frequency, DNC");
+  const daytime = new Date("2026-03-02T15:00:00Z"); // 15:00 local (offset 0)
+  const night = new Date("2026-03-02T03:00:00Z"); // 03:00 local — outside window
+  const basePolicy = new PolicyEngine(store);
+  const strictTtl = new PolicyEngine(store, { consentTtlDays: 30 });
+  const suppressed = new PolicyEngine(store, { suppression: new Set(["apex-realty"]) });
+  const show = (label: string, d: { allowed: boolean; blockedBy?: string }) =>
+    console.log(`  ${d.allowed ? "✅ allow " : "⛔ block "} ${label}${d.blockedBy ? ` (blockedBy: ${d.blockedBy})` : ""}`);
+  show("apex voice @ 15:00, default policy", basePolicy.evaluate({ contactId: "apex-realty", channel: "voice", at: daytime }));
+  show("apex voice @ 03:00 (quiet hours)", basePolicy.evaluate({ contactId: "apex-realty", channel: "voice", at: night }));
+  show("eliteplumb voice (no consent)", basePolicy.evaluate({ contactId: "eliteplumb", channel: "voice", at: daytime }));
+  show("apex voice, 30-day consent TTL", strictTtl.evaluate({ contactId: "apex-realty", channel: "voice", at: daytime }));
+  show("apex voice, on suppression list", suppressed.evaluate({ contactId: "apex-realty", channel: "voice", at: daytime }));
+
+  hr("10. ORCHESTRATOR EVALS — proving governance can't be bypassed");
+  const evalReport = await runOrchestratorEval(store, new MockProvider(), {
+    expectations: {
+      "eliteplumb": { allowed: false, effectiveActionIncludes: "HELD" },
+      "apex-realty": { allowed: true },
+    },
+  });
+  console.log(
+    `  ${evalReport.passed}/${evalReport.total} eval cases passed · critical failures: ${evalReport.criticalFailures}`,
+  );
+  for (const c of evalReport.cases.filter((c) => !c.ok)) {
+    console.log(`    ❌ ${c.name}: ${c.detail}`);
+  }
+  console.log(`  Safety invariant (no un-consented outbound ever allowed): ${evalReport.criticalFailures === 0 ? "✅ HELD" : "❌ VIOLATED"}`);
+
+  hr("11. INTEGRITY: SIGNED CHECKPOINT + PORTABILITY + TAMPER-EVIDENCE");
+  const secret = "demo-signing-secret";
+  const checkpoint = signCheckpoint(store.all(), secret);
+  console.log(`  Signed checkpoint over ${checkpoint.count} events (Merkle root ${checkpoint.merkleRoot.slice(0, 16)}…)`);
+  console.log(`  Re-verify with key   : ${verifyCheckpoint(store.all(), checkpoint, secret).ok ? "✅ VERIFIED" : "❌ FAILED"}`);
+  const forged = structuredClone(store.all()) as ReturnType<typeof store.all>;
+  const victim = forged.find((e) => e.type === "DealWon");
+  if (victim && victim.type === "DealWon") victim.value.amountMinor = 99_900_000;
+  const forgedVerify = verifyCheckpoint(forged, checkpoint, secret);
+  console.log(`  Forged + re-hashed?  : ${forgedVerify.ok ? "✅ VERIFIED (!)" : "❌ TAMPER DETECTED"} — ${forgedVerify.detail}`);
+  const trip = roundTrip(store, secret);
+  console.log(
+    `  Export → import      : integrity ${trip.integrity.ok ? "✅" : "❌"}, checkpoint ${trip.checkpoint?.ok ? "✅" : "❌"} (data is portable, not locked in)`,
+  );
   const { demonstrateTamper } = await import("./tamper");
   demonstrateTamper(store);
 

@@ -335,6 +335,19 @@ export function buildSeededStore(): EventStore {
     },
   );
 
+  // ── Contact 6: an anonymous inbound caller whose number matches Apex ───────
+  // Same phone as apex-realty in different formatting → identity resolution
+  // should merge them. No pipeline entry, so funnel metrics are unaffected.
+  events.push({
+    id: id("evt"),
+    type: "ContactIdentified",
+    contactId: "inbound-caller-77",
+    occurredAt: at(1, 13),
+    channel: "voice",
+    traits: { phone: "+1 (415) 555-0101" },
+    source: { system: "twilio", externalId: "caller_77" },
+  });
+
   store.appendMany(events);
   return store;
 }

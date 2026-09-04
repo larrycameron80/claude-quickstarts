@@ -19,8 +19,16 @@
  */
 import { createHash } from "node:crypto";
 import type { GrowthEvent, GrowthEventType, StoredEvent } from "./events";
+import { validateEvent, EventValidationError } from "./validation";
 
 const GENESIS_HASH = "0".repeat(64);
+
+export interface EventStoreOptions {
+  /** Reject malformed/duplicate events on append. Defaults to true. */
+  validate?: boolean;
+  /** Allowed future skew for occurredAt during validation, in ms. */
+  maxFutureSkewMs?: number;
+}
 
 /** Deterministic, key-sorted JSON so the hash is stable regardless of key order. */
 function canonicalize(value: unknown): string {
@@ -58,17 +66,38 @@ export interface IntegrityResult {
 
 export class EventStore {
   private readonly log: StoredEvent[] = [];
+  private readonly knownIds = new Set<string>();
   private clock: () => Date;
+  private readonly options: Required<EventStoreOptions>;
 
   /**
    * @param clock Injectable clock so tests and seed data are deterministic.
+   * @param options Validation behavior (on by default).
    */
-  constructor(clock: () => Date = () => new Date()) {
+  constructor(clock: () => Date = () => new Date(), options: EventStoreOptions = {}) {
     this.clock = clock;
+    this.options = {
+      validate: options.validate ?? true,
+      maxFutureSkewMs: options.maxFutureSkewMs ?? 5 * 60_000,
+    };
   }
 
-  /** Commit one event. Returns the stored form (with sequence, hash, etc.). */
+  /**
+   * Commit one event. Returns the stored form (with sequence, hash, etc.).
+   * @throws EventValidationError when validation is enabled and the event is
+   *   malformed or its id already exists.
+   */
   append(event: GrowthEvent): StoredEvent {
+    if (this.options.validate) {
+      // Validation uses real wall-clock time (skew is about real time), not the
+      // injectable deterministic clock used for recordedAt.
+      const result = validateEvent(event, {
+        knownIds: this.knownIds,
+        now: new Date(),
+        maxFutureSkewMs: this.options.maxFutureSkewMs,
+      });
+      if (!result.ok) throw new EventValidationError(result.issues);
+    }
     const sequence = this.log.length + 1;
     const recordedAt = this.clock().toISOString();
     const prevHash = this.log.at(-1)?.hash ?? GENESIS_HASH;
@@ -76,7 +105,26 @@ export class EventStore {
     const hash = hashEvent(withMeta, prevHash);
     const stored: StoredEvent = { ...withMeta, hash, prevHash };
     this.log.push(stored);
+    this.knownIds.add(event.id);
     return stored;
+  }
+
+  /**
+   * Load a store from a previously exported snapshot, preserving each event's
+   * committed hash/prevHash/recordedAt verbatim (no re-hashing). This is how the
+   * log stays portable: the bytes move between systems and integrity is
+   * re-verified on arrival. Use `verifyIntegrity()` after loading.
+   */
+  static fromSnapshot(
+    events: readonly StoredEvent[],
+    clock: () => Date = () => new Date(),
+  ): EventStore {
+    const store = new EventStore(clock, { validate: false });
+    for (const e of events) {
+      store.log.push(e);
+      store.knownIds.add(e.id);
+    }
+    return store;
   }
 
   /** Commit many events in order. */

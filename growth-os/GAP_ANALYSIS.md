@@ -120,6 +120,14 @@ Each event is SHA-256-chained to its predecessor; `verifyIntegrity()` /
 retroactive edit, reorder, or deletion. The demo forges one revenue figure and
 the system names the tampered event.
 
+**Hardening (v0.2).** A plain chain only stops a *naive* edit — a determined
+actor could re-hash the whole chain. [`src/core/crypto.ts`](src/core/crypto.ts)
+closes that with a **keyed, signed Merkle checkpoint**: `signCheckpoint()` commits
+`{count, headHash, merkleRoot}` under an HMAC key, and `verifyCheckpoint()` fails
+any later rewrite — even a perfectly re-hashed one — because the forger cannot
+reproduce the signature without the key. The test suite proves a fully re-hashed
+forgery is still caught.
+
 ### Gap 4 — Consent & telemarketing governance is absent
 
 **Observation.** The catalog sells AI **voice** agents, **WhatsApp/SMS**
@@ -148,6 +156,15 @@ consent ledger with lawful basis and evidence per channel;
 that guard *authoritative over the model* — a recommendation to contact a
 channel without consent is overridden, not executed. Opt-out (`ConsentRevoked`)
 propagates because consent is derived from the one log.
+
+**Hardening (v0.2).** Consent alone is not lawfulness at send time.
+[`src/compliance/policy.ts`](src/compliance/policy.ts) adds a `PolicyEngine` that
+also enforces **consent freshness (TTL)**, the FTC Telemarketing Sales Rule
+**8 a.m.–9 p.m. local calling window** (16 CFR 310.4(c)), **frequency caps**, and
+a **suppression / Do-Not-Contact list** — returning a per-rule, auditable
+decision. When configured on the orchestrator it is authoritative over the model.
+
+@see https://www.ecfr.gov/current/title-16/section-310.4 (TSR calling-hours restriction)
 
 ### Gap 5 — No AI orchestration across channels
 
@@ -180,8 +197,14 @@ and model is the mitigation.
 **Closed by.** The [`ModelProvider`](src/orchestration/provider.ts) seam: the
 orchestrator depends on an interface, so the same logic runs on a deterministic
 offline mock, on Claude ([`anthropicProvider.ts`](src/orchestration/anthropicProvider.ts)),
-or any future provider — one file changes, not the system. Data is portable
-because it is a plain, exportable, independently verifiable event log.
+or any future provider — one file changes, not the system.
+
+**Hardening (v0.2).** Data portability is no longer just asserted — it's a
+function you can run. [`src/core/portability.ts`](src/core/portability.ts)
+`exportLog()` serializes the entire history (with an optional signed checkpoint)
+to plain JSON; `importLog()` rebuilds it in a fresh store with hashes preserved
+and re-verifies integrity. A test proves every metric is byte-identical after a
+round trip — the concrete opposite of data trapped inside a vendor tool.
 
 ### Gap 7 — No reliability engineering or evaluation of the AI
 
@@ -201,8 +224,89 @@ distributions/percentiles.
 **Closed by.** Latency and resolution are first-class events
 ([`CallCompleted`](src/core/events.ts)) and the metrics engine reports them as
 *distribution statistics with provenance* (`voiceLatencyP50`,
-`voiceAiResolutionRate`) rather than marketing constants — the honest,
-continuously-recomputable version of TechInstance's headline numbers.
+`voiceAiResolutionRate`) rather than marketing constants.
+
+**Hardening (v0.2).** Two additions complete this gap.
+[`src/reliability/slo.ts`](src/reliability/slo.ts) turns the claims into **SLOs
+with error budgets** — p95 latency ≤ target and resolution ≥ target, each with
+attainment and remaining budget (per Google SRE, reliability is a distribution,
+not a point). And [`src/orchestration/eval.ts`](src/orchestration/eval.ts) is an
+**eval harness for the AI itself**: it runs the orchestrator over the log and
+asserts the critical safety invariant — *never allow an un-consented outbound,
+whatever the model recommends* — plus coverage, auditability, and per-scenario
+expectations. The suite proves the invariant holds even against an adversarial
+provider that always tries to place a cold call.
+
+---
+
+## 2b. Second-wave gaps (8–13) — capabilities a true Growth OS needs that
+neither TechInstance nor v0.1 had
+
+Reviewing v0.1 adversarially surfaced capabilities that a real operating system
+requires and that a service-and-tools model structurally lacks. All are now
+built.
+
+### Gap 8 — Identity resolution / deduplication
+
+**Problem.** The same person arrives as several records — an ad-click lead, a
+phone caller, a newsletter signup. Without merging them, the "360° view" and
+every per-customer metric fracture. A multi-tool agency stack rarely reconciles
+identity across its separate systems.
+
+**Closed by.** [`src/domain/identity.ts`](src/domain/identity.ts): union-find over
+shared, normalized identifiers (email, phone) collapses duplicate contacts into
+identity clusters. The demo merges an anonymous inbound caller with a known lead
+by matching the phone number across formats.
+
+### Gap 9 — Attribution modeling
+
+**Problem.** Blended ROAS (all revenue ÷ all spend) cannot say *which* touch
+earned the revenue. Credit assignment needs an explicit, named model.
+
+**Closed by.** [`src/metrics/attribution.ts`](src/metrics/attribution.ts): four
+standard models (first-touch, last-touch, linear, time-decay) run over the same
+log, each crediting a won deal's revenue across preceding touchpoints, each with
+methodology and provenance. Totals reconcile across models.
+
+### Gap 10 — Unit economics
+
+**Problem.** Agencies quote CAC and revenue but rarely LTV, LTV:CAC, gross
+margin, sales-cycle length, or cohort conversion — the figures that say whether
+growth is a *business*.
+
+**Closed by.** [`src/metrics/economics.ts`](src/metrics/economics.ts): all of the
+above from the log, with the gross-margin assumption stated explicitly rather
+than hidden inside a number.
+
+### Gap 11 — Ingestion data-validation gate
+
+**Problem.** Tamper-evidence proves data was not changed *after* commit; it says
+nothing about garbage entering *at* commit. Agency dashboards aggregate whatever
+the source tools emit.
+
+**Closed by.** [`src/core/validation.ts`](src/core/validation.ts) +
+`EventStore.append`: every event must pass structural and semantic invariants
+(non-negative money, valid timestamps within clock skew, required provenance, no
+duplicate ids) or it is rejected before it can enter the authoritative log.
+
+### Gap 12 — Portable, verifiable export
+
+**Problem.** "You own your data" is meaningless if you cannot get it out with its
+integrity intact.
+
+**Closed by.** [`src/core/portability.ts`](src/core/portability.ts): whole-log
+JSON export/import with hashes preserved and a signed checkpoint that the
+receiving party can verify without trusting the sender.
+
+### Gap 13 — Evaluation of the AI
+
+**Problem.** An orchestrator that can act on customers must be *evaluated*, not
+just deployed — especially for the safety property it exists to guarantee.
+
+**Closed by.** [`src/orchestration/eval.ts`](src/orchestration/eval.ts): a harness
+that asserts the no-un-consented-outbound invariant on every decision (proven to
+hold even against an adversarial provider), plus coverage, auditability, and
+scenario scoring.
 
 ---
 
@@ -212,13 +316,19 @@ continuously-recomputable version of TechInstance's headline numbers.
 | --- | --- | --- | --- |
 | 1 | No unified system of record | `core/eventStore.ts`, `domain/contacts.ts` | `test/eventStore.test.ts` |
 | 2 | Unverifiable outcome claims | `metrics/engine.ts`, `reporting/report.ts` | `test/metrics.test.ts` |
-| 3 | No data-integrity / audit guarantee | `core/eventStore.ts` (hash chain) | `test/eventStore.test.ts` |
-| 4 | No consent / TCPA-GDPR governance | `domain/consent.ts`, `orchestration/orchestrator.ts` | `test/consent.test.ts`, `test/orchestrator.test.ts` |
+| 3 | No data-integrity / audit guarantee | `core/eventStore.ts` (hash chain) + `core/crypto.ts` (signed checkpoint) | `test/eventStore.test.ts`, `test/crypto.test.ts` |
+| 4 | No consent / TCPA-GDPR governance | `domain/consent.ts`, `compliance/policy.ts`, `orchestration/orchestrator.ts` | `test/consent.test.ts`, `test/policy.test.ts`, `test/orchestrator.test.ts` |
 | 5 | No cross-channel AI orchestration | `orchestration/orchestrator.ts` | `test/orchestrator.test.ts` |
-| 6 | Vendor / single-model lock-in | `orchestration/provider.ts` (+ providers) | `test/orchestrator.test.ts` |
-| 7 | No reliability engineering / AI evals | `metrics/engine.ts` (distribution KPIs) | `test/metrics.test.ts` |
+| 6 | Vendor / single-model lock-in | `orchestration/provider.ts` + `core/portability.ts` | `test/orchestrator.test.ts`, `test/portability.test.ts` |
+| 7 | No reliability engineering / AI evals | `metrics/engine.ts`, `reliability/slo.ts`, `orchestration/eval.ts` | `test/slo.test.ts`, `test/eval.test.ts` |
+| 8 | No identity resolution / dedupe | `domain/identity.ts` | `test/identity.test.ts` |
+| 9 | No attribution modeling | `metrics/attribution.ts` | `test/attribution.test.ts` |
+| 10 | No unit economics (LTV/LTV:CAC/cohorts) | `metrics/economics.ts` | `test/economics.test.ts` |
+| 11 | No ingestion validation | `core/validation.ts` | `test/validation.test.ts` |
+| 12 | No portable, verifiable export | `core/portability.ts` | `test/portability.test.ts` |
+| 13 | No evaluation of the AI | `orchestration/eval.ts` | `test/eval.test.ts` |
 
-Every row is exercised by the automated suite (`npm test`, 25 tests) and
+Every row is exercised by the automated suite (`npm test`, 60 tests) and
 demonstrated end-to-end by `npm run demo`.
 
 ---
