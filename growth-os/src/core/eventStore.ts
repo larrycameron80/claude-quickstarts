@@ -65,8 +65,10 @@ export interface IntegrityResult {
 }
 
 export class EventStore {
-  private readonly log: StoredEvent[] = [];
-  private readonly knownIds = new Set<string>();
+  // `protected` so a durable subclass (see core/persistence.ts) can load
+  // previously committed events verbatim, preserving their hashes.
+  protected readonly log: StoredEvent[] = [];
+  protected readonly knownIds = new Set<string>();
   private clock: () => Date;
   private readonly options: Required<EventStoreOptions>;
 

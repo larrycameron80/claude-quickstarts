@@ -21,6 +21,7 @@ import { projectContact, type ContactProfile } from "../domain/contacts";
 import { canContact, type ConsentDecision } from "../domain/consent";
 import { redact } from "../governance/pii";
 import type { PolicyEngine, PolicyDecision } from "../compliance/policy";
+import { authorize, type Actor } from "../security/rbac";
 import type { ModelProvider, NextBestAction } from "./provider";
 
 const SYSTEM_PROMPT = [
@@ -60,6 +61,12 @@ export interface OrchestratorOptions {
    * When unset, the basic consent guard applies.
    */
   policy?: PolicyEngine;
+  /**
+   * Optional acting identity. When set, the orchestrator authorizes
+   * `orchestration:run` before deciding and stamps the actor on the recorded
+   * decision, so AI actions are attributable.
+   */
+  actor?: Actor;
 }
 
 export class Orchestrator {
@@ -97,6 +104,8 @@ export class Orchestrator {
 
   /** Decide and enforce the next-best-action for one contact. */
   async decideFor(contactId: string): Promise<OrchestrationDecision> {
+    // Authorization: an acting identity must hold orchestration:run.
+    if (this.opts.actor) authorize(this.opts.actor, "orchestration:run");
     const profile = projectContact(this.store, contactId);
     const { text, redactions } = this.brief(profile);
 
@@ -152,7 +161,10 @@ export class Orchestrator {
         ? recommendation.rationale
         : `${recommendation.rationale} | Overridden by governance: ${reason}`,
       provider: this.provider.name,
-      source: { system: "orchestrator", note: `provider=${this.provider.name}` },
+      source: {
+        system: "orchestrator",
+        note: `provider=${this.provider.name}${this.opts.actor ? ` actor=${this.opts.actor.id}` : ""}`,
+      },
     });
 
     return {

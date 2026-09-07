@@ -21,6 +21,16 @@ export { merkleRoot, signCheckpoint, verifyCheckpoint } from "./core/crypto";
 export type { SignedCheckpoint, CheckpointVerification } from "./core/crypto";
 export { exportLog, importLog, roundTrip } from "./core/portability";
 export type { LogExport, ImportResult } from "./core/portability";
+export { FileEventStore } from "./core/persistence";
+export {
+  generateKeyPair,
+  signCheckpointEd25519,
+  verifyCheckpointEd25519,
+  keyFingerprint,
+} from "./core/signing";
+export type { KeyPairPem, AsymCheckpoint, AsymVerification } from "./core/signing";
+export { TransparencyLog } from "./core/transparency";
+export type { TransparencyEntry } from "./core/transparency";
 
 // ── Domain projections ─────────────────────────────────────────────────────
 export { projectContact, projectAllContacts } from "./domain/contacts";
@@ -59,3 +69,30 @@ export { AnthropicProvider, resolveProvider } from "./orchestration/anthropicPro
 export type { ModelProvider, NextBestAction } from "./orchestration/provider";
 export { runOrchestratorEval } from "./orchestration/eval";
 export type { EvalReport, EvalCase, ScenarioExpectation } from "./orchestration/eval";
+
+// ── Security (RBAC) ────────────────────────────────────────────────────────
+export {
+  authorize,
+  can,
+  permissionsFor,
+  AuthorizationError,
+  ApiKeyDirectory,
+} from "./security/rbac";
+export type { Actor, Role, Permission } from "./security/rbac";
+
+// ── Ingestion connectors ───────────────────────────────────────────────────
+export { ingest, INGEST_SOURCES } from "./ingestion/ingest";
+export type { IngestSource, IngestResult } from "./ingestion/ingest";
+export {
+  normalizeMetaLead,
+  normalizeGa4,
+  normalizeVapiCall,
+  normalizeStripePayment,
+} from "./ingestion/connectors";
+
+// ── HTTP API + dashboard ───────────────────────────────────────────────────
+export { createHandler } from "./server/api";
+export type { ApiContext } from "./server/api";
+export { startServer, buildContext, defaultKeyDirectory } from "./server/server";
+export type { ServerOptions, StartedServer } from "./server/server";
+export { dashboardHtml } from "./server/dashboard";

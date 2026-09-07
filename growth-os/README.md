@@ -26,8 +26,9 @@ Read the full, sourced analysis in **[GAP_ANALYSIS.md](GAP_ANALYSIS.md)**.
 cd growth-os
 npm install
 
-npm run demo        # end-to-end: ledger → metrics → governed orchestration → tamper check
-npm test            # 25 tests, fully offline
+npm run demo        # end-to-end: ledger → metrics → governed orchestration → tamper check → production layer
+npm run serve       # live dashboard + JSON API + webhook ingestion at http://localhost:8787
+npm test            # 82 tests, fully offline
 npm run report      # audit-grade Markdown report (npm run report > report.md to save)
 npm run typecheck   # strict TypeScript, no emit
 
@@ -61,6 +62,38 @@ Requires Node ≥ 20.6 (uses the built-in test runner and `--import`).
 Full rationale and citations for every row are in
 [GAP_ANALYSIS.md](GAP_ANALYSIS.md). Gaps 1–7 were the initial analysis of
 TechInstance; 8–13 surfaced from an adversarial review of the v0.1 build itself.
+
+---
+
+## Production layer (v0.3)
+
+The reference core is wrapped in the pieces a real deployment needs — still
+zero-dependency (Node stdlib only), still offline-testable:
+
+- **Durable persistence** — `FileEventStore` (`core/persistence.ts`) appends every
+  event as JSONL and reloads it on start, hashes preserved, integrity re-verified.
+- **Asymmetric attestation** — `core/signing.ts` signs a checkpoint with
+  **Ed25519**, so anyone verifies with the **public key alone** (no shared
+  secret). `core/transparency.ts` keeps an append-only, rollback-detecting log of
+  those checkpoints (the Certificate-Transparency idea).
+- **RBAC** — `security/rbac.ts` gives every privileged action an actor, a role,
+  and a permission check; the orchestrator stamps the acting identity onto the
+  audit event it writes.
+- **Live ingestion** — `ingestion/connectors.ts` normalizes **Meta lead ads,
+  GA4, Vapi voice, and Stripe** webhooks into validated events; `ingest()` is
+  idempotent on replay (deterministic ids → at-least-once delivery becomes
+  exactly-once effect).
+- **HTTP API + dashboard** — `server/` serves a self-contained dashboard plus
+  JSON APIs (`/api/report`, `/api/attribution`, `/api/economics`, `/api/slo`,
+  `/api/identity`, `/api/checkpoint`, `/api/transparency`) and authenticated
+  webhook endpoints (`POST /ingest/{meta|ga4|vapi|stripe}`).
+
+```bash
+npm run serve
+# → dashboard at http://localhost:8787/ ; ingest with:
+curl -s -XPOST http://localhost:8787/ingest/stripe -H 'x-api-key: demo-ingest-key' \
+  -d '{"type":"payment_intent.succeeded","data":{"object":{"id":"pi_9","amount":250000,"currency":"usd","metadata":{"contact_id":"apex-realty"}}}}'
+```
 
 ---
 
@@ -124,7 +157,10 @@ growth-os/
 │   │   ├── events.ts            # the event vocabulary (domain facts)
 │   │   ├── eventStore.ts        # append-only, hash-chained store + validation gate
 │   │   ├── validation.ts        # ingestion invariants (Gap 11)
-│   │   ├── crypto.ts            # Merkle + signed checkpoints (Gap 3 hardening)
+│   │   ├── crypto.ts            # Merkle + HMAC signed checkpoints (Gap 3)
+│   │   ├── signing.ts          # Ed25519 asymmetric attestation (v0.3)
+│   │   ├── transparency.ts      # append-only checkpoint log (v0.3)
+│   │   ├── persistence.ts       # FileEventStore — durable JSONL log (v0.3)
 │   │   └── portability.ts       # verifiable export / import (Gap 12)
 │   ├── domain/
 │   │   ├── contacts.ts          # 360° contact profile projection
@@ -148,13 +184,23 @@ growth-os/
 │   │   ├── anthropicProvider.ts # live Claude provider
 │   │   ├── orchestrator.ts      # governed cross-channel next-best-action
 │   │   └── eval.ts              # orchestrator eval harness (Gap 13)
+│   ├── security/
+│   │   └── rbac.ts             # actors, roles, permissions, API keys (v0.3)
+│   ├── ingestion/
+│   │   ├── connectors.ts        # Meta / GA4 / Vapi / Stripe normalizers (v0.3)
+│   │   └── ingest.ts           # idempotent ingestion registry (v0.3)
+│   ├── server/
+│   │   ├── api.ts              # zero-dep HTTP request handler (v0.3)
+│   │   ├── dashboard.ts         # self-contained dashboard HTML (v0.3)
+│   │   ├── server.ts           # bootstrap + key directory (v0.3)
+│   │   └── serve.ts            # `npm run serve` entrypoint (v0.3)
 │   ├── demo/
 │   │   ├── seed.ts              # realistic cross-channel journeys
-│   │   ├── run.ts               # end-to-end demo (11 sections)
+│   │   ├── run.ts               # end-to-end demo (12 sections)
 │   │   ├── report.ts            # report generator
 │   │   └── tamper.ts            # tamper-evidence demonstration
 │   └── index.ts                 # public API surface
-└── test/                        # node:test suite (60 tests, offline)
+└── test/                        # node:test suite (82 tests, offline)
 ```
 
 ---
@@ -206,13 +252,18 @@ const orch = new Orchestrator(store, new AnthropicProvider()); // reads ANTHROPI
 
 ## Scope & honesty
 
-This is a **reference implementation and design artifact**, not a hosted
-product. The event store is in-memory (the `EventStore` shape is the seam where
-a durable log — Postgres, Kafka, EventStoreDB — would be substituted without
-touching any downstream code). The seed data is synthetic and clearly labeled;
-no outcome number here is presented as a real client result. That restraint is
-itself the point of Gap 2: **every figure this system shows can be reproduced
-from its source events, or it is not shown at all.**
+This is a **reference implementation**, hardened toward production but not a
+hosted service. What is real and runnable: the durable JSONL event store, the
+Ed25519 attestation + transparency log, RBAC, the webhook normalizers, and the
+HTTP API + dashboard. What a real deployment would still swap in: a distributed
+durable log (the `FileEventStore` proves the seam; Postgres/Kafka/EventStoreDB
+go behind the same class), keys from a real secret store rather than an env var,
+an identity provider behind RBAC, and live webhook subscriptions feeding
+`ingest()` (the normalizers are exercised here with sample payloads, offline).
+The seed data is synthetic and clearly labeled; no outcome number is presented
+as a real client result — which is itself the point of Gap 2: **every figure
+this system shows can be reproduced from its source events, or it is not shown
+at all.**
 
 ## License
 

@@ -1,6 +1,6 @@
 {
   "name": "quantus-growth-os",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "An open, unified, verifiable AI Growth Operating System — the productized alternative to a fragmented AI-automation agency stack.",
@@ -11,6 +11,7 @@
   "scripts": {
     "demo": "tsx src/demo/run.ts",
     "report": "tsx src/demo/report.ts",
+    "serve": "tsx src/server/serve.ts",
     "test": "node --import tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },

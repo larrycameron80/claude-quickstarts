@@ -328,8 +328,25 @@ scenario scoring.
 | 12 | No portable, verifiable export | `core/portability.ts` | `test/portability.test.ts` |
 | 13 | No evaluation of the AI | `orchestration/eval.ts` | `test/eval.test.ts` |
 
-Every row is exercised by the automated suite (`npm test`, 60 tests) and
+Every row is exercised by the automated suite (`npm test`, 82 tests) and
 demonstrated end-to-end by `npm run demo`.
+
+### Production hardening (v0.3)
+
+An earlier draft listed four things as "out of scope for a reference
+implementation." They are now built, keeping the zero-dependency, offline-testable
+posture:
+
+| Was out of scope | Now |
+| --- | --- |
+| Durable persistence | `core/persistence.ts` — `FileEventStore` (append-only JSONL, hashes preserved, integrity re-verified on reload) |
+| Asymmetric / anchored integrity | `core/signing.ts` (Ed25519 — verify with the public key alone) + `core/transparency.ts` (append-only, rollback-detecting checkpoint log) |
+| Auth / RBAC | `security/rbac.ts` — actors, roles, permissions, API-key directory; the orchestrator authorizes and attributes each decision |
+| Live ingestion connectors + a UI | `ingestion/` (Meta, GA4, Vapi, Stripe normalizers; idempotent `ingest()`) and `server/` (zero-dep HTTP API + self-contained dashboard) |
+
+What a real deployment would still substitute: a distributed durable log behind
+the `FileEventStore` seam, keys from a secret store, an identity provider behind
+RBAC, and live webhook subscriptions feeding `ingest()`.
 
 ---
 

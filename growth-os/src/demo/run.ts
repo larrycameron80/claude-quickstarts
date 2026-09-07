@@ -21,6 +21,11 @@ import { MockProvider } from "../orchestration/mockProvider";
 import { resolveProvider } from "../orchestration/anthropicProvider";
 import { signCheckpoint, verifyCheckpoint } from "../core/crypto";
 import { roundTrip } from "../core/portability";
+import { EventStore } from "../core/eventStore";
+import { ingest } from "../ingestion/ingest";
+import { generateKeyPair, signCheckpointEd25519, verifyCheckpointEd25519, keyFingerprint } from "../core/signing";
+import { TransparencyLog } from "../core/transparency";
+import { authorize, can } from "../security/rbac";
 
 function hr(title: string): void {
   console.log(`\n${"─".repeat(72)}\n${title}\n${"─".repeat(72)}`);
@@ -149,6 +154,41 @@ async function main(): Promise<void> {
   );
   const { demonstrateTamper } = await import("./tamper");
   demonstrateTamper(store);
+
+  hr("12. PRODUCTION LAYER — ingestion, Ed25519 attestation, RBAC");
+  // Ingest live-shaped webhooks into a fresh store (validated + idempotent).
+  const inbox = new EventStore();
+  ingest("meta", {
+    leadgen_id: "L9",
+    created_time: "2026-03-01T10:00:00Z",
+    field_data: [
+      { name: "email", values: ["lead@acme.co"] },
+      { name: "full_name", values: ["Acme Co"] },
+    ],
+  }, inbox);
+  ingest("stripe", {
+    type: "payment_intent.succeeded",
+    data: { object: { id: "pi_9", amount: 250000, currency: "usd", metadata: { contact_id: "meta:L9" } } },
+  }, inbox);
+  console.log(`  Ingested Meta + Stripe webhooks → ${inbox.all().length} events, integrity ${inbox.verifyIntegrity().ok ? "✅" : "❌"}`);
+
+  // Ed25519 attestation: anyone verifies with the PUBLIC key alone.
+  const keys = generateKeyPair();
+  const asym = signCheckpointEd25519(store.all(), keys);
+  const tlog = new TransparencyLog();
+  tlog.record(asym);
+  console.log(`  Ed25519 checkpoint (signer ${keyFingerprint(keys.publicKey)}) — verify w/ public key only: ${verifyCheckpointEd25519(store.all(), asym, keys.publicKey).ok ? "✅" : "❌"}`);
+  console.log(`  Transparency log: ${tlog.verify().detail}`);
+
+  // RBAC: a viewer may not append; an operator may run orchestration.
+  let denied = false;
+  try {
+    authorize({ id: "analyst-1", role: "viewer" }, "event:append");
+  } catch {
+    denied = true;
+  }
+  console.log(`  RBAC: viewer append denied ${denied ? "✅" : "❌"}; operator orchestration allowed ${can({ id: "op", role: "operator" }, "orchestration:run") ? "✅" : "❌"}`);
+  console.log("  Durable store + live dashboard: run `npm run serve`");
 
   console.log("\n✅ Demo complete. See `npm run report` for the audit-grade report.\n");
 }
