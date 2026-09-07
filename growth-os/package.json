@@ -1,0 +1,26 @@
+{
+  "name": "quantus-growth-os",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "An open, unified, verifiable AI Growth Operating System — the productized alternative to a fragmented AI-automation agency stack.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.6.0"
+  },
+  "scripts": {
+    "demo": "tsx src/demo/run.ts",
+    "report": "tsx src/demo/report.ts",
+    "serve": "tsx src/server/serve.ts",
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.32.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.0"
+  }
+}
