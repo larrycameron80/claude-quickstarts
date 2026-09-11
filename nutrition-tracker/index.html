@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Mise — a clickable prototype of an easy nutrition & macro tracker for adults 30-50+. For pitching to developers and illustrators.">
+<style>[hidden]{display:none!important}img{max-width:100%}</style>
+<title>Mise — Nutrition Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap">
+<style>
+/* ============ Mise — interactive prototype ============ */
+:root{
+  /* warm "kitchen paper" light palette */
+  --ground:#F6F1E7;         /* studio backdrop */
+  --paper:#FBF8F1;          /* app surface */
+  --card:#FFFFFF;
+  --ink:#241F17;            /* warm near-black */
+  --ink-2:#5E574A;          /* muted */
+  --ink-3:#938A78;          /* faint */
+  --line:#E7DFCF;           /* hairline */
+  --line-2:#EFE9DC;
+  --accent:#4F8A46;         /* herb green */
+  --accent-deep:#3A6A34;
+  --accent-soft:#E7F0E2;
+  /* macro hues (distinct) */
+  --protein:#0F8A80;        /* teal */
+  --protein-soft:#DCF0EE;
+  --carbs:#DD9327;          /* honey/amber */
+  --carbs-soft:#F7EAD2;
+  --fat:#7C6BAE;            /* dusty violet */
+  --fat-soft:#E9E4F1;
+  --energy:#4F8A46;         /* calories = accent */
+  --energy-soft:#E7F0E2;
+  /* semantic */
+  --good:#3E9E5A;
+  --warn:#C8802B;
+  --bad:#C0492E;
+  --bad-soft:#F6E1DA;
+  --shadow:0 1px 2px rgba(43,34,18,.06), 0 8px 24px rgba(43,34,18,.07);
+  --shadow-lg:0 24px 60px rgba(43,34,18,.18);
+  --r:18px;
+  --r-sm:12px;
+}
+:root:not([data-theme="light"]){
+  @media (prefers-color-scheme: dark){
+    --ground:#141210;
+    --paper:#1C1915;
+    --card:#252017;
+    --ink:#F0EADD;
+    --ink-2:#B9B0A0;
+    --ink-3:#867E6F;
+    --line:#332C22;
+    --line-2:#2A241C;
+    --accent:#7CB86F;
+    --accent-deep:#9BCE8E;
+    --accent-soft:#26301F;
+    --protein:#43C7BB;
+    --protein-soft:#14322F;
+    --carbs:#EDAE51;
+    --carbs-soft:#3A2C15;
+    --fat:#A896D8;
+    --fat-soft:#2A2438;
+    --energy:#7CB86F;
+    --energy-soft:#26301F;
+    --good:#5FBE77;
+    --warn:#E0A24E;
+    --bad:#E07555;
+    --bad-soft:#3A211A;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.4);
+    --shadow-lg:0 24px 60px rgba(0,0,0,.55);
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#141210;
+  --paper:#1C1915;
+  --card:#252017;
+  --ink:#F0EADD;
+  --ink-2:#B9B0A0;
+  --ink-3:#867E6F;
+  --line:#332C22;
+  --line-2:#2A241C;
+  --accent:#7CB86F;
+  --accent-deep:#9BCE8E;
+  --accent-soft:#26301F;
+  --protein:#43C7BB;
+  --protein-soft:#14322F;
+  --carbs:#EDAE51;
+  --carbs-soft:#3A2C15;
+  --fat:#A896D8;
+  --fat-soft:#2A2438;
+  --energy:#7CB86F;
+  --energy-soft:#26301F;
+  --good:#5FBE77;
+  --warn:#E0A24E;
+  --bad:#E07555;
+  --bad-soft:#3A211A;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.4);
+  --shadow-lg:0 24px 60px rgba(0,0,0,.55);
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);
+  font-family:"Hanken Grotesk",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+h1,h2,h3,h4{margin:0;font-family:"Fraunces","Iowan Old Style",Georgia,serif;text-wrap:balance;font-weight:600;letter-spacing:-.01em}
+p{margin:0}
+button{font-family:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px;border-radius:6px}
+.tnum{font-variant-numeric:tabular-nums}
+
+/* ---------- page shell ---------- */
+.wrap{max-width:1080px;margin:0 auto;padding:28px 16px 56px}
+.masthead{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 24px;justify-content:space-between;margin-bottom:22px}
+.brandline{display:flex;align-items:center;gap:12px}
+.logomark{width:42px;height:42px;border-radius:12px;background:
+  radial-gradient(120% 120% at 30% 20%, var(--accent) 0%, var(--accent-deep) 100%);
+  display:grid;place-items:center;color:#fff;box-shadow:var(--shadow);flex:0 0 auto}
+.logomark svg{width:24px;height:24px}
+.brandline h1{font-size:30px;line-height:1;font-weight:700}
+.brandline .tag{color:var(--ink-2);font-size:13.5px;margin-top:3px}
+.masthead .lead{max-width:46ch;color:var(--ink-2);font-size:14.5px;line-height:1.5}
+.masthead .lead b{color:var(--ink);font-weight:600}
+.sample-flag{display:inline-flex;align-items:center;gap:7px;margin-top:9px;
+  font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);
+  background:var(--card);border:1px solid var(--line);padding:5px 10px;border-radius:99px}
+.sample-flag .dot{width:7px;height:7px;border-radius:99px;background:var(--carbs)}
+.theme-btn{background:var(--card);border:1px solid var(--line);border-radius:99px;
+  padding:8px 14px;font-size:13px;font-weight:600;display:inline-flex;gap:8px;align-items:center}
+.theme-btn svg{width:15px;height:15px}
+
+/* ---------- phone frame ---------- */
+.stage{display:flex;justify-content:center}
+.phone{position:relative;width:392px;max-width:100%;height:812px;max-height:none;
+  background:var(--paper);border-radius:44px;box-shadow:var(--shadow-lg);
+  border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+.phone::before{content:"";position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  width:120px;height:26px;background:#0d0b08;border-radius:99px;z-index:40;opacity:.92}
+.statusbar{flex:0 0 auto;height:46px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 26px;font-size:13px;font-weight:700;color:var(--ink);z-index:10}
+.statusbar .icons{display:flex;gap:6px;align-items:center;opacity:.85}
+.statusbar svg{width:16px;height:16px}
+.screen{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.screen::-webkit-scrollbar{width:6px}
+.screen::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
+.view{padding:6px 18px 26px}
+.view[hidden]{display:none}
+
+/* ---------- tab bar ---------- */
+.tabbar{flex:0 0 auto;display:grid;grid-template-columns:repeat(5,1fr);
+  background:color-mix(in srgb,var(--paper) 86%, transparent);
+  backdrop-filter:blur(12px);border-top:1px solid var(--line);
+  padding:8px 6px calc(8px + env(safe-area-inset-bottom,0));position:relative;z-index:20}
+.tab{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:6px 2px;color:var(--ink-3);font-size:10.5px;font-weight:600;border-radius:12px;transition:color .15s}
+.tab svg{width:23px;height:23px}
+.tab.active{color:var(--accent)}
+.tab .fab-plus{width:46px;height:46px;border-radius:16px;margin-top:-14px;
+  background:radial-gradient(120% 120% at 30% 20%, var(--accent) 0%, var(--accent-deep) 100%);
+  color:#fff;display:grid;place-items:center;box-shadow:0 8px 18px rgba(79,138,70,.4)}
+.tab .fab-plus svg{width:26px;height:26px}
+
+/* ---------- generic app bits ---------- */
+.greeting{display:flex;justify-content:space-between;align-items:flex-start;margin:8px 2px 14px}
+.greeting .eyebrow{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);font-weight:700}
+.greeting h2{font-size:26px;line-height:1.05;margin-top:3px}
+.avatar{width:40px;height:40px;border-radius:99px;flex:0 0 auto;
+  background:linear-gradient(150deg,var(--carbs),var(--fat));color:#fff;display:grid;place-items:center;
+  font-weight:700;font-size:15px;font-family:"Fraunces",serif;box-shadow:var(--shadow)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.section-label{display:flex;align-items:center;justify-content:space-between;margin:22px 4px 10px}
+.section-label h3{font-size:17px}
+.section-label .link{font-size:12.5px;font-weight:700;color:var(--accent);background:none;border:0}
+
+/* budget hero */
+.budget{padding:20px 18px 18px;display:flex;gap:18px;align-items:center}
+.budget .ring-wrap{position:relative;flex:0 0 auto}
+.budget .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.budget .center .num{font-family:"Fraunces",serif;font-weight:600;font-size:30px;line-height:1;letter-spacing:-.02em}
+.budget .center .lbl{font-size:10.5px;color:var(--ink-3);letter-spacing:.05em;text-transform:uppercase;font-weight:700;margin-top:4px}
+.budget .facts{flex:1 1 auto;display:flex;flex-direction:column;gap:9px}
+.factrow{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px}
+.factrow .k{color:var(--ink-2);display:flex;align-items:center;gap:7px}
+.factrow .k .sw{width:9px;height:9px;border-radius:3px;flex:0 0 auto}
+.factrow .v{font-weight:700;font-variant-numeric:tabular-nums}
+.factrow .v small{font-weight:500;color:var(--ink-3);font-size:11.5px}
+.coachline{margin:0 0 2px;padding:12px 14px;border-radius:var(--r-sm);
+  background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);
+  font-size:13px;line-height:1.45;color:var(--ink);display:flex;gap:10px}
+.coachline .ico{flex:0 0 auto;width:22px;height:22px;border-radius:99px;background:var(--accent);color:#fff;display:grid;place-items:center}
+.coachline .ico svg{width:14px;height:14px}
+.coachline b{font-weight:700}
+
+/* macro trio */
+.macros{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.macro{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  box-shadow:var(--shadow);padding:14px 10px 12px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.macro .mlabel{font-size:11.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--ink-2)}
+.macro .mval{font-size:13px;font-weight:700}
+.macro .mval small{color:var(--ink-3);font-weight:500}
+
+/* meter (sugar / water) */
+.meter-card{padding:15px 16px}
+.meter-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.meter-head .t{display:flex;align-items:center;gap:9px;font-weight:700;font-size:14px}
+.meter-head .t .chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
+.meter-head .amt{font-size:13px;font-weight:700}
+.meter-head .amt small{color:var(--ink-3);font-weight:500}
+.bar{height:9px;border-radius:99px;background:var(--line-2);overflow:hidden;position:relative}
+.bar > i{position:absolute;inset:0 auto 0 0;border-radius:99px;transition:width .5s cubic-bezier(.4,0,.2,1)}
+.meter-note{font-size:11.5px;color:var(--ink-2);margin-top:9px;line-height:1.4}
+
+/* logged meals */
+.meal-group{margin-top:6px}
+.meal-h{display:flex;align-items:center;justify-content:space-between;margin:14px 4px 8px}
+.meal-h .mt{display:flex;align-items:center;gap:9px;font-weight:700;font-size:13.5px}
+.meal-h .mt .mi{width:26px;height:26px;border-radius:9px;display:grid;place-items:center}
+.meal-h .mt .mi svg{width:15px;height:15px}
+.meal-h .kc{font-size:12.5px;color:var(--ink-3);font-weight:600}
+.item{display:flex;align-items:center;gap:12px;padding:11px 14px;background:var(--card);
+  border:1px solid var(--line);border-radius:14px;margin-bottom:8px;box-shadow:var(--shadow)}
+.item .thumb{width:38px;height:38px;border-radius:10px;flex:0 0 auto;display:grid;place-items:center;font-size:19px}
+.item .body{flex:1 1 auto;min-width:0}
+.item .body .n{font-weight:600;font-size:14px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .body .sub{font-size:11.5px;color:var(--ink-2);margin-top:2px}
+.item .body .sub .q{color:var(--protein);font-weight:700}
+.item .kc{font-weight:700;font-size:14px;flex:0 0 auto}
+.item .kc small{display:block;font-size:10px;color:var(--ink-3);font-weight:600;text-align:right;letter-spacing:.03em}
+.item.flag-added{border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.pill-added{display:inline-block;margin-left:6px;font-size:9.5px;font-weight:800;letter-spacing:.04em;
+  color:var(--bad);background:var(--bad-soft);padding:1px 6px;border-radius:99px;vertical-align:middle}
+
+/* ------- Log view ------- */
+.searchbar{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);margin:4px 0 6px}
+.searchbar svg{width:19px;height:19px;color:var(--ink-3);flex:0 0 auto}
+.searchbar input{border:0;background:none;outline:none;font-size:15px;color:var(--ink);width:100%;font-family:inherit}
+.searchbar input::placeholder{color:var(--ink-3)}
+.capture-row{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:10px 0 4px}
+.capture{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
+  padding:13px 8px;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:11.5px;font-weight:700;color:var(--ink)}
+.capture .ci{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff}
+.capture .ci svg{width:19px;height:19px}
+.capture small{color:var(--ink-3);font-weight:600;font-size:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.chip-food{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:8px 13px;
+  font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;box-shadow:var(--shadow)}
+.chip-food .e{font-size:15px}
+.chip-food .add{color:var(--accent);font-weight:800;font-size:15px;line-height:1}
+.template{display:flex;align-items:center;gap:13px;padding:13px 14px;background:var(--card);
+  border:1px solid var(--line);border-radius:14px;margin-bottom:9px;box-shadow:var(--shadow);width:100%;text-align:left}
+.template .ti{width:42px;height:42px;border-radius:12px;flex:0 0 auto;display:grid;place-items:center;font-size:21px}
+.template .body{flex:1 1 auto;min-width:0}
+.template .body .n{font-weight:700;font-size:14px}
+.template .body .sub{font-size:11.5px;color:var(--ink-2);margin-top:2px}
+.template .go{flex:0 0 auto;width:30px;height:30px;border-radius:99px;background:var(--accent-soft);
+  color:var(--accent);display:grid;place-items:center;font-weight:800}
+.template .go svg{width:15px;height:15px}
+
+/* ------- Insights view ------- */
+.stat-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:15px 15px 14px;box-shadow:var(--shadow)}
+.tile .th{font-size:11.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--ink-2);display:flex;align-items:center;gap:7px}
+.tile .big{font-family:"Fraunces",serif;font-weight:600;font-size:30px;line-height:1;margin-top:9px;letter-spacing:-.02em}
+.tile .sub{font-size:11.5px;color:var(--ink-2);margin-top:5px;line-height:1.35}
+.tile .sub .up{color:var(--bad);font-weight:700}
+.tile .sub .down{color:var(--good);font-weight:700}
+.edu{padding:15px 16px}
+.edu h4{font-size:15px;margin-bottom:4px}
+.edu .k{display:flex;align-items:flex-start;gap:11px;padding:10px 0;border-top:1px solid var(--line-2)}
+.edu .k:first-of-type{border-top:0}
+.edu .k .badge{flex:0 0 auto;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;margin-top:1px}
+.edu .k .badge svg{width:15px;height:15px}
+.edu .k .txt{font-size:12.5px;line-height:1.4}
+.edu .k .txt b{font-weight:700}
+.edu .k .txt span{color:var(--ink-2)}
+.sugarlist{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.sugarlist span{font-size:11px;font-weight:600;background:var(--bad-soft);color:var(--bad);
+  padding:4px 9px;border-radius:99px;border:1px solid color-mix(in srgb,var(--bad) 22%,transparent)}
+
+/* ------- Progress view ------- */
+.progress-hero{padding:18px 18px 8px}
+.progress-hero .row{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:4px}
+.progress-hero .lost{font-family:"Fraunces",serif;font-weight:600;font-size:38px;line-height:1;letter-spacing:-.02em;color:var(--accent)}
+.progress-hero .lost small{font-size:15px;color:var(--ink-2);font-weight:500;font-family:"Hanken Grotesk",sans-serif}
+.progress-hero .meta{text-align:right;font-size:12px;color:var(--ink-2);line-height:1.5}
+.progress-hero .meta b{color:var(--ink);font-weight:700}
+.chartbox{padding:6px 8px 14px}
+.streak{display:flex;align-items:center;gap:13px;padding:14px 16px}
+.streak .fire{width:44px;height:44px;border-radius:13px;flex:0 0 auto;display:grid;place-items:center;
+  background:linear-gradient(150deg,var(--carbs),var(--bad));color:#fff}
+.streak .fire svg{width:24px;height:24px}
+.streak .n{font-family:"Fraunces",serif;font-weight:600;font-size:22px}
+.streak .s{font-size:12px;color:var(--ink-2)}
+.weekdots{display:flex;gap:6px;margin-left:auto}
+.weekdots i{width:11px;height:11px;border-radius:99px;background:var(--line);display:inline-block}
+.weekdots i.on{background:var(--accent)}
+
+/* ------- Coach view ------- */
+.coach-hero{padding:18px 18px}
+.coach-hero .eyebrow{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);font-weight:700}
+.coach-hero h3{font-size:20px;margin-top:5px}
+.coach-hero p{font-size:12.5px;color:var(--ink-2);margin-top:7px;line-height:1.5}
+.derive{margin-top:14px;border-top:1px solid var(--line-2);padding-top:12px;display:flex;flex-direction:column;gap:2px}
+.derive .d{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;font-size:12.5px;border-bottom:1px dashed var(--line-2)}
+.derive .d:last-child{border-bottom:0}
+.derive .d .k{color:var(--ink-2)}
+.derive .d .k b{color:var(--ink)}
+.derive .d .v{font-weight:700;font-variant-numeric:tabular-nums}
+.derive .d.total .v{color:var(--accent);font-size:14px}
+.pillar{display:flex;gap:13px;padding:13px 16px;align-items:flex-start}
+.pillar .pi{width:40px;height:40px;border-radius:12px;flex:0 0 auto;display:grid;place-items:center;color:#fff}
+.pillar .pi svg{width:21px;height:21px}
+.pillar h4{font-size:14.5px}
+.pillar p{font-size:12px;color:var(--ink-2);margin-top:3px;line-height:1.45}
+.sources{padding:14px 16px}
+.sources h4{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);font-weight:700;margin-bottom:8px}
+.sources a{display:block;font-size:11.5px;color:var(--ink-2);text-decoration:none;padding:5px 0;border-top:1px solid var(--line-2);line-height:1.4}
+.sources a:first-of-type{border-top:0}
+.sources a b{color:var(--accent);font-weight:700}
+.sources a:hover b{text-decoration:underline}
+
+/* toast */
+.toast{position:absolute;left:50%;bottom:96px;transform:translate(-50%,20px);
+  background:var(--ink);color:var(--paper);padding:11px 16px;border-radius:12px;font-size:13px;font-weight:600;
+  display:flex;align-items:center;gap:9px;box-shadow:var(--shadow-lg);opacity:0;pointer-events:none;
+  transition:opacity .25s,transform .25s;z-index:50;max-width:88%}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast svg{width:17px;height:17px;color:var(--accent-deep);flex:0 0 auto}
+:root[data-theme="dark"] .toast svg, :root:not([data-theme="light"]) .toast svg{color:var(--accent)}
+
+.foot{max-width:1080px;margin:26px auto 0;padding:0 16px;color:var(--ink-3);font-size:12px;line-height:1.6;text-align:center}
+.foot b{color:var(--ink-2)}
+
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+
+/* narrow */
+@media (max-width:460px){
+  .wrap{padding:18px 12px 40px}
+  .phone{height:min(760px,88vh);border-radius:32px}
+  .brandline h1{font-size:25px}
+}
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+.just-added{animation:pop .4s ease}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header class="masthead">
+    <div>
+      <div class="brandline">
+        <div class="logomark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M7 3v6a3 3 0 0 0 6 0V3"/><path d="M17 3c-1.5 1-2 3-2 5s.5 3 2 3v10"/></svg>
+        </div>
+        <div>
+          <h1>Mise</h1>
+          <div class="tag">Effortless macro tracking for real life</div>
+        </div>
+      </div>
+      <p class="lead" style="margin-top:12px">A clickable prototype of a nutrition tracker built for adults <b>30–50+</b> who want to lose fat, keep muscle, and cut hidden sugar — <b>without the 20-minute nightly logging chore</b>. Tap the bottom tabs; add food on the <b>Log</b> tab and watch Today update.</p>
+      <span class="sample-flag"><span class="dot"></span> Sample data — figures illustrate the concept, not a real person</span>
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle light or dark theme">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg>
+      <span id="themeLbl">Dark</span>
+    </button>
+  </header>
+
+  <div class="stage">
+    <div class="phone" role="application" aria-label="Mise app prototype">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="icons" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 17h3v3H2zM7 13h3v7H7zM12 9h3v11h-3zM17 5h3v15h-3z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4C7 4 3 7 1 11l11 9 11-9c-2-4-6-7-11-7z" opacity=".9"/></svg>
+          <svg viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="7" width="20" height="10" rx="3"/><rect x="3.5" y="9.5" width="13" height="5" rx="1.5" fill="currentColor"/><path d="M23 10v4" stroke-linecap="round"/></svg>
+        </span>
+      </div>
+      <div class="screen" id="screen">
+
+        <!-- ============ TODAY ============ -->
+        <section class="view" id="view-today">
+          <div class="greeting">
+            <div>
+              <div class="eyebrow">Thursday · Sep 11</div>
+              <h2>Good afternoon, Ray</h2>
+            </div>
+            <div class="avatar">R</div>
+          </div>
+
+          <div class="card budget">
+            <div class="ring-wrap">
+              <svg width="132" height="132" viewBox="0 0 132 132" id="energyRing"></svg>
+              <div class="center">
+                <div class="num tnum" id="kcalLeft">1,030</div>
+                <div class="lbl">kcal left</div>
+              </div>
+            </div>
+            <div class="facts">
+              <div class="factrow"><span class="k"><span class="sw" style="background:var(--energy)"></span>Target</span><span class="v tnum" id="fTarget">2,050</span></div>
+              <div class="factrow"><span class="k"><span class="sw" style="background:var(--ink-3)"></span>Food</span><span class="v tnum" id="fFood">1,020</span></div>
+              <div class="factrow"><span class="k"><span class="sw" style="background:var(--carbs)"></span>Exercise</span><span class="v tnum">+0</span></div>
+              <div class="factrow" style="border-top:1px solid var(--line-2);padding-top:8px;margin-top:1px"><span class="k">Deficit today</span><span class="v tnum" style="color:var(--accent)">−530 <small>on track</small></span></div>
+            </div>
+          </div>
+
+          <div class="coachline" style="margin-top:12px">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <span><b>You're on pace.</b> Protein's your priority tonight — you have <b>63 g</b> to go. A palm of grilled chicken or a scoop of whey covers most of it while keeping ~1,000 kcal free.</span>
+          </div>
+
+          <div class="section-label"><h3>Macros</h3><span style="font-size:11.5px;color:var(--ink-3);font-weight:600">grams · goal</span></div>
+          <div class="macros">
+            <div class="macro">
+              <svg width="76" height="76" viewBox="0 0 76 76" data-ring="protein"></svg>
+              <div class="mlabel" style="color:var(--protein)">Protein</div>
+              <div class="mval"><span id="pNow">87</span> <small>/ 150 g</small></div>
+            </div>
+            <div class="macro">
+              <svg width="76" height="76" viewBox="0 0 76 76" data-ring="carbs"></svg>
+              <div class="mlabel" style="color:var(--carbs)">Carbs</div>
+              <div class="mval"><span id="cNow">72</span> <small>/ 205 g</small></div>
+            </div>
+            <div class="macro">
+              <svg width="76" height="76" viewBox="0 0 76 76" data-ring="fat"></svg>
+              <div class="mlabel" style="color:var(--fat)">Fat</div>
+              <div class="mval"><span id="fNow">41</span> <small>/ 68 g</small></div>
+            </div>
+          </div>
+
+          <div class="card meter-card" style="margin-top:12px">
+            <div class="meter-head">
+              <span class="t">Added sugar
+                <span class="chip" id="sugarChip" style="background:var(--accent-soft);color:var(--accent-deep)">Good</span>
+              </span>
+              <span class="amt"><span id="sugarNow">6</span> g <small>/ 36 g limit</small></span>
+            </div>
+            <div class="bar"><i id="sugarBar" style="width:17%;background:var(--accent)"></i></div>
+            <p class="meter-note">Tracks <b>added</b> sugar only — the berries in your yogurt don't count against you. Men's daily ceiling is <b>36 g (9 tsp)</b> per the American Heart Association.</p>
+          </div>
+
+          <div class="card meter-card" style="margin-top:10px">
+            <div class="meter-head">
+              <span class="t">Water</span>
+              <span class="amt"><span id="waterNow">5</span> <small>/ 8 cups</small></span>
+            </div>
+            <div class="bar"><i style="width:62%;background:var(--protein)"></i></div>
+          </div>
+
+          <div class="section-label"><h3>Today's plate</h3><span class="link" data-goto="log" role="button" tabindex="0">+ Add food</span></div>
+          <div id="mealList"></div>
+        </section>
+
+        <!-- ============ LOG ============ -->
+        <section class="view" id="view-log" hidden>
+          <div class="greeting"><div><div class="eyebrow">Log food</div><h2>What did you eat?</h2></div></div>
+          <div class="searchbar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
+            <input type="text" placeholder="Search 900k foods, or a brand…" aria-label="Search foods" id="foodSearch">
+          </div>
+          <div class="capture-row">
+            <button class="capture" type="button" data-cap="Scan a barcode">
+              <span class="ci" style="background:var(--protein)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14M21 5v14"/></svg></span>
+              Barcode <small>1-tap</small>
+            </button>
+            <button class="capture" type="button" data-cap="Snap your plate">
+              <span class="ci" style="background:var(--carbs)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h1l1.4-2h9.2L21 6h1a2 2 0 0 1 2 2" transform="translate(-1 1)"/><rect x="2" y="7" width="20" height="13" rx="3"/><circle cx="12" cy="13.5" r="3.5"/></svg></span>
+              Photo AI <small>estimate</small>
+            </button>
+            <button class="capture" type="button" data-cap="Just say it">
+              <span class="ci" style="background:var(--fat)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg></span>
+              Voice <small>hands-free</small>
+            </button>
+          </div>
+
+          <div class="section-label"><h3>Your meal templates</h3><span style="font-size:11.5px;color:var(--ink-3);font-weight:600">1-tap</span></div>
+          <button class="template" type="button" data-template="breakfast">
+            <span class="ti" style="background:var(--carbs-soft)">🍳</span>
+            <span class="body"><span class="n">My usual breakfast</span><span class="sub">3-egg spinach omelet · black coffee · 320 kcal · 24P</span></span>
+            <span class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </button>
+          <button class="template" type="button" data-template="shake">
+            <span class="ti" style="background:var(--protein-soft)">🥤</span>
+            <span class="body"><span class="n">Post-gym shake</span><span class="sub">Whey · banana · peanut butter · 310 kcal · 38P</span></span>
+            <span class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </button>
+
+          <div class="section-label"><h3>Recent &amp; favorites</h3></div>
+          <div class="chips" id="quickChips"></div>
+
+          <div class="coachline" style="margin-top:18px">
+            <span class="ico" style="background:var(--carbs)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/></svg></span>
+            <span>Every food you log teaches Mise your habits. After a week it pre-loads your <b>likely meals</b> before you even open the app — that's how logging drops from 20 minutes to about 20 seconds.</span>
+          </div>
+        </section>
+
+        <!-- ============ INSIGHTS ============ -->
+        <section class="view" id="view-insights" hidden>
+          <div class="greeting"><div><div class="eyebrow">This week</div><h2>Food quality</h2></div></div>
+
+          <div class="stat-tiles">
+            <div class="tile">
+              <div class="th"><span style="width:9px;height:9px;border-radius:3px;background:var(--accent)"></span>Whole foods</div>
+              <div class="big" style="color:var(--accent)">71%</div>
+              <div class="sub"><span class="down">▲ 12%</span> vs last week</div>
+            </div>
+            <div class="tile">
+              <div class="th"><span style="width:9px;height:9px;border-radius:3px;background:var(--bad)"></span>Added sugar</div>
+              <div class="big" style="color:var(--bad)">19<small style="font-size:15px"> g/d</small></div>
+              <div class="sub"><span class="down">▼ 41%</span> — under the 36 g ceiling</div>
+            </div>
+            <div class="tile">
+              <div class="th"><span style="width:9px;height:9px;border-radius:3px;background:var(--protein)"></span>Protein hit</div>
+              <div class="big" style="color:var(--protein)">6/7</div>
+              <div class="sub">days at goal — muscle protected</div>
+            </div>
+            <div class="tile">
+              <div class="th"><span style="width:9px;height:9px;border-radius:3px;background:var(--carbs)"></span>Avg deficit</div>
+              <div class="big" style="color:var(--carbs)">−480</div>
+              <div class="sub">kcal/day · ≈ 0.9 lb/week</div>
+            </div>
+          </div>
+
+          <div class="section-label"><h3>Where your added sugar hides</h3></div>
+          <div class="card edu">
+            <div class="k">
+              <span class="badge" style="background:var(--bad-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--bad)" stroke-width="2.4" stroke-linecap="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span>
+              <span class="txt"><b>"Healthy" BBQ sauce — 2 tbsp = 12 g.</b> <span>Your biggest single source this week. A mustard-based swap drops it to near zero.</span></span>
+            </div>
+            <div class="k">
+              <span class="badge" style="background:var(--bad-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--bad)" stroke-width="2.4" stroke-linecap="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span>
+              <span class="txt"><b>Flavored yogurt vs plain.</b> <span>Switching to plain Greek + fresh fruit saved you ~9 g/serving with no protein loss.</span></span>
+            </div>
+            <div class="k">
+              <span class="badge" style="background:var(--accent-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--accent-deep)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+              <span class="txt"><b>Win: you spotted the "sports drink" trap.</b> <span>Skipping it 4× this week cut 96 g of added sugar.</span></span>
+            </div>
+          </div>
+
+          <div class="section-label"><h3>Sugar goes by many names</h3></div>
+          <div class="card edu">
+            <p style="font-size:12.5px;color:var(--ink-2);line-height:1.5">Labels hide added sugar under <b>60+ names</b>. Mise flags them automatically when you scan a barcode:</p>
+            <div class="sugarlist">
+              <span>Dextrose</span><span>Maltodextrin</span><span>Cane juice</span><span>Agave nectar</span><span>Rice syrup</span><span>Fruit-juice concentrate</span><span>Barley malt</span><span>Sucrose</span><span>Corn syrup solids</span><span>Fructose</span><span>Caramel</span><span>Treacle</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ PROGRESS ============ -->
+        <section class="view" id="view-progress" hidden>
+          <div class="greeting"><div><div class="eyebrow">Since March</div><h2>Progress</h2></div></div>
+
+          <div class="card progress-hero">
+            <div class="row">
+              <div class="lost">−55 <small>lb</small></div>
+              <div class="meta"><b>205 lb</b> today<br>Start <b>260 lb</b> · Goal <b>195 lb</b></div>
+            </div>
+            <div class="chartbox"><svg id="weightChart" viewBox="0 0 340 150" width="100%" height="150" role="img" aria-label="Weight trend, steadily declining over six months"></svg></div>
+          </div>
+
+          <div class="card streak" style="margin-top:12px">
+            <span class="fire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 4-2 5-2 8a2 2 0 0 0 4 0c2 2 3 3 3 6a5 5 0 0 1-10 0c0-4 3-6 5-14z"/></svg></span>
+            <div>
+              <div class="n">146-day streak</div>
+              <div class="s">Logged every day since April</div>
+            </div>
+            <div class="weekdots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+          </div>
+
+          <div class="section-label"><h3>Body measures</h3></div>
+          <div class="stat-tiles">
+            <div class="tile"><div class="th">Waist</div><div class="big">36"</div><div class="sub"><span class="down">▼ 6"</span> since start</div></div>
+            <div class="tile"><div class="th">Est. body fat</div><div class="big">21%</div><div class="sub"><span class="down">▼ 9 pts</span> · lean mass held</div></div>
+          </div>
+        </section>
+
+        <!-- ============ COACH ============ -->
+        <section class="view" id="view-coach" hidden>
+          <div class="greeting"><div><div class="eyebrow">Your plan</div><h2>The science, personalized</h2></div></div>
+
+          <div class="card coach-hero">
+            <div class="eyebrow">How your targets are set</div>
+            <h3>Fat loss without muscle loss</h3>
+            <p>Mise builds your numbers from your body and goal — no guessing. Here's exactly how today's 2,050 kcal budget is derived for your sample profile (male, 44, 6'0", 205 lb, lightly active):</p>
+            <div class="derive">
+              <div class="d"><span class="k">Resting metabolism <b>(Mifflin-St Jeor)</b></span><span class="v tnum">1,859 kcal</span></div>
+              <div class="d"><span class="k">× Activity (lightly active, 1.375)</span><span class="v tnum">2,556 kcal</span></div>
+              <div class="d"><span class="k">− Fat-loss deficit (~20%)</span><span class="v tnum">−506 kcal</span></div>
+              <div class="d total"><span class="k"><b>Daily target</b></span><span class="v tnum">2,050 kcal</span></div>
+            </div>
+            <p style="margin-top:12px"><b style="color:var(--ink)">Protein 150 g</b> — set at ~1.6 g per kg of bodyweight, the level shown to preserve lean mass in a deficit. Remaining calories split into carbs &amp; fat around your training.</p>
+          </div>
+
+          <div class="section-label"><h3>Three pillars</h3></div>
+          <div class="card">
+            <div class="pillar">
+              <span class="pi" style="background:var(--accent)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></span>
+              <div><h4>Eat</h4><p>Hit protein first, stay in a modest deficit, and keep added sugar low. Whole foods keep you full on fewer calories.</p></div>
+            </div>
+            <div class="pillar" style="border-top:1px solid var(--line-2)">
+              <span class="pi" style="background:var(--protein)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5 17.5 17.5M4 8l2-2M20 16l-2 2M2 12l2 2M20 8l2 2M8 20l2-2"/><rect x="6" y="6" width="12" height="12" rx="2" transform="rotate(45 12 12)"/></svg></span>
+              <div><h4>Train</h4><p>Resistance work signals your body to keep muscle while fat comes off. Mise links workouts to your protein target.</p></div>
+            </div>
+            <div class="pillar" style="border-top:1px solid var(--line-2)">
+              <span class="pi" style="background:var(--fat)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg></span>
+              <div><h4>Sleep</h4><p>Under-sleeping raises hunger hormones and stalls fat loss. Mise nudges a wind-down when your logging says you need it.</p></div>
+            </div>
+          </div>
+
+          <div class="card sources" style="margin-top:12px">
+            <h4>Sources</h4>
+            <a href="https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/sugar/how-much-sugar-is-too-much" target="_blank" rel="noopener"><b>American Heart Association</b> — added-sugar limits: 36 g/day (men), 25 g/day (women)</a>
+            <a href="https://www.sciencedirect.com/science/article/abs/pii/S2405457724001761" target="_blank" rel="noopener"><b>Enhanced protein &amp; muscle mass (2024 meta-analysis)</b> — 1.2–1.6 g/kg/day preserves lean mass in a deficit</a>
+            <a href="https://www.jandonline.org/article/S0002-8223(05)00149-5/abstract" target="_blank" rel="noopener"><b>Academy of Nutrition &amp; Dietetics</b> — Mifflin-St Jeor is the most accurate RMR prediction equation</a>
+          </div>
+          <p style="font-size:11px;color:var(--ink-3);text-align:center;margin:14px 6px 0;line-height:1.5">Educational prototype — not medical advice. A shipping app would add a disclaimer and suggest consulting a clinician before major changes.</p>
+        </section>
+
+      </div><!-- /screen -->
+
+      <div class="toast" id="toast" role="status" aria-live="polite">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        <span id="toastMsg">Added</span>
+      </div>
+
+      <nav class="tabbar" aria-label="Main tabs">
+        <button class="tab active" type="button" data-tab="today">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Today</button>
+        <button class="tab" type="button" data-tab="insights">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Insights</button>
+        <button class="tab" type="button" data-tab="log" aria-label="Add food">
+          <span class="fab-plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
+        <button class="tab" type="button" data-tab="progress">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M21 7v5h-5"/></svg>Progress</button>
+        <button class="tab" type="button" data-tab="coach">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a5 5 0 0 0-5 5c0 2 1 3 1 5h8c0-2 1-3 1-5a5 5 0 0 0-5-5z"/><path d="M9 17h6M10 21h4"/></svg>Coach</button>
+      </nav>
+    </div>
+  </div>
+
+  <p class="foot">Working codename <b>“Mise”</b> — from a chef's <i>mise en place</i>, “everything in its place.” Rename freely.<br>Prototype for evaluation &amp; developer quoting · nutrition figures are illustrative sample data.</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var TARGET = {kcal:2050, protein:150, carbs:205, fat:68, sugar:36};
+
+  // starting logged foods (sample day, ~2/3 through)
+  var log = [
+    {meal:"breakfast", emoji:"🍳", name:"3-egg spinach omelet", qty:"1 serving · black coffee", kcal:320, p:24, c:4, f:22, sugar:1, added:false, bg:"var(--carbs-soft)"},
+    {meal:"snack",     emoji:"🫐", name:"Greek yogurt + berries", qty:"200 g · plain, non-fat", kcal:180, p:18, c:20, f:3, sugar:0, added:false, bg:"var(--protein-soft)"},
+    {meal:"lunch",     emoji:"🥗", name:"Grilled chicken + quinoa bowl", qty:"1 bowl · veg + olive oil", kcal:520, p:45, c:48, f:16, sugar:5, added:true, bg:"var(--accent-soft)"}
+  ];
+
+  var quickFoods = [
+    {emoji:"🍗", name:"Grilled chicken breast", qty:"170 g", kcal:280, p:53, c:0, f:6, sugar:0, added:false, meal:"dinner", bg:"var(--accent-soft)"},
+    {emoji:"🥚", name:"Boiled egg", qty:"2 large", kcal:143, p:13, c:1, f:10, sugar:0, added:false, meal:"snack", bg:"var(--carbs-soft)"},
+    {emoji:"🍚", name:"Jasmine rice", qty:"1 cup cooked", kcal:205, p:4, c:45, f:0, sugar:0, added:false, meal:"dinner", bg:"var(--carbs-soft)"},
+    {emoji:"🥑", name:"Avocado", qty:"½ fruit", kcal:120, p:1, c:6, f:11, sugar:0, added:false, meal:"snack", bg:"var(--fat-soft)"},
+    {emoji:"🍫", name:"Protein bar", qty:"1 bar", kcal:210, p:20, c:22, f:7, sugar:9, added:true, meal:"snack", bg:"var(--fat-soft)"},
+    {emoji:"🥜", name:"Almonds", qty:"28 g", kcal:164, p:6, c:6, f:14, sugar:0, added:false, meal:"snack", bg:"var(--fat-soft)"},
+    {emoji:"🍌", name:"Banana", qty:"1 medium", kcal:105, p:1, c:27, f:0, sugar:0, added:false, meal:"snack", bg:"var(--carbs-soft)"},
+    {emoji:"🐟", name:"Baked salmon", qty:"140 g", kcal:280, p:39, c:0, f:13, sugar:0, added:false, meal:"dinner", bg:"var(--protein-soft)"}
+  ];
+  var templates = {
+    breakfast: {emoji:"🍳", name:"Usual breakfast", qty:"omelet + coffee", kcal:320, p:24, c:4, f:22, sugar:1, added:false, meal:"breakfast", bg:"var(--carbs-soft)"},
+    shake:     {emoji:"🥤", name:"Post-gym shake", qty:"whey + banana + PB", kcal:310, p:38, c:30, f:8, sugar:6, added:false, meal:"snack", bg:"var(--protein-soft)"}
+  };
+
+  var mealMeta = {
+    breakfast:{label:"Breakfast", icon:'<path d="M4 8h13a4 4 0 0 1 0 8h-1M4 8v8a4 4 0 0 0 4 4h5a4 4 0 0 0 4-4"/>', color:"var(--carbs)", bg:"var(--carbs-soft)"},
+    snack:{label:"Snacks", icon:'<path d="M12 3a9 9 0 1 0 9 9c-5 0-9-4-9-9z"/>', color:"var(--fat)", bg:"var(--fat-soft)"},
+    lunch:{label:"Lunch", icon:'<path d="M4 3v7a3 3 0 0 0 6 0V3M7 10v11M17 3c-1.5 1-2 3-2 6s2 3 2 3v9"/>', color:"var(--accent)", bg:"var(--accent-soft)"},
+    dinner:{label:"Dinner", icon:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', color:"var(--protein)", bg:"var(--protein-soft)"}
+  };
+  var mealOrder = ["breakfast","snack","lunch","dinner"];
+
+  var $ = function(s,r){return (r||document).querySelector(s);};
+  var $$ = function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
+
+  function totals(){
+    return log.reduce(function(a,x){a.kcal+=x.kcal;a.p+=x.p;a.c+=x.c;a.f+=x.f;a.sugar+=x.sugar?(x.added?x.sugar:0):0;return a;},
+      {kcal:0,p:0,c:0,f:0,sugar:0});
+  }
+  function nf(n){return n.toLocaleString("en-US");}
+
+  // ---- rings ----
+  function ringSVG(el, r, val, target, color, track, width){
+    var cx = el.getAttribute("width")/2, cy = cx;
+    var C = 2*Math.PI*r;
+    var pct = Math.max(0, Math.min(val/target,1));
+    var over = val>target;
+    var stroke = over ? "var(--warn)" : color;
+    el.innerHTML =
+      '<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="'+track+'" stroke-width="'+width+'"/>'+
+      '<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="'+stroke+'" stroke-width="'+width+
+        '" stroke-linecap="round" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C*(1-pct))+
+        '" transform="rotate(-90 '+cx+' '+cy+')" style="transition:stroke-dashoffset .6s cubic-bezier(.4,0,.2,1)"/>';
+  }
+  function drawMacroRing(el, val, target, color, label){
+    ringSVG(el, 26, val, target, color, "var(--line-2)", 7);
+    var cx=38;
+    var t = document.createElementNS("http://www.w3.org/2000/svg","text");
+    t.setAttribute("x",cx); t.setAttribute("y",cx+1);
+    t.setAttribute("text-anchor","middle"); t.setAttribute("dominant-baseline","central");
+    t.setAttribute("font-size","15"); t.setAttribute("font-weight","700");
+    t.setAttribute("fill","var(--ink)"); t.setAttribute("font-family","Hanken Grotesk, sans-serif");
+    t.textContent = Math.round(val/target*100)+"%";
+    el.appendChild(t);
+  }
+
+  function render(){
+    var t = totals();
+    // energy ring
+    ringSVG($("#energyRing"), 56, t.kcal, TARGET.kcal, "var(--energy)", "var(--line-2)", 12);
+    var left = TARGET.kcal - t.kcal;
+    $("#kcalLeft").textContent = nf(Math.max(0,left));
+    $("#kcalLeft").parentNode.querySelector(".lbl").textContent = left<0 ? "kcal over" : "kcal left";
+    $("#fFood").textContent = nf(t.kcal);
+    // macro rings
+    $$('[data-ring]').forEach(function(el){
+      var k = el.getAttribute("data-ring");
+      var map = {protein:[t.p,TARGET.protein,"var(--protein)"], carbs:[t.c,TARGET.carbs,"var(--carbs)"], fat:[t.f,TARGET.fat,"var(--fat)"]};
+      drawMacroRing(el, map[k][0], map[k][1], map[k][2], k);
+    });
+    $("#pNow").textContent = t.p; $("#cNow").textContent = t.c; $("#fNow").textContent = t.f;
+    // sugar
+    $("#sugarNow").textContent = t.sugar;
+    var sp = Math.min(t.sugar/TARGET.sugar,1)*100;
+    var sbar = $("#sugarBar");
+    sbar.style.width = sp+"%";
+    var chip = $("#sugarChip");
+    if(t.sugar > TARGET.sugar){ sbar.style.background="var(--bad)"; chip.textContent="Over"; chip.style.background="var(--bad-soft)"; chip.style.color="var(--bad)"; }
+    else if(t.sugar > TARGET.sugar*0.7){ sbar.style.background="var(--warn)"; chip.textContent="Watch"; chip.style.background="var(--carbs-soft)"; chip.style.color="var(--warn)"; }
+    else { sbar.style.background="var(--accent)"; chip.textContent="Good"; chip.style.background="var(--accent-soft)"; chip.style.color="var(--accent-deep)"; }
+    // deficit label already static-ish; update it
+    var deficitEl = $(".factrow .v[style]");
+    // meal list
+    renderMeals();
+  }
+
+  function renderMeals(){
+    var host = $("#mealList");
+    host.innerHTML = "";
+    mealOrder.forEach(function(m){
+      var items = log.filter(function(x){return x.meal===m;});
+      if(!items.length) return;
+      var meta = mealMeta[m];
+      var sum = items.reduce(function(a,x){return a+x.kcal;},0);
+      var group = document.createElement("div");
+      group.className = "meal-group";
+      group.innerHTML =
+        '<div class="meal-h"><span class="mt"><span class="mi" style="background:'+meta.bg+'">'+
+          '<svg viewBox="0 0 24 24" fill="none" stroke="'+meta.color+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+meta.icon+'</svg>'+
+        '</span>'+meta.label+'</span><span class="kc">'+nf(sum)+' kcal</span></div>';
+      items.forEach(function(x){
+        var el = document.createElement("div");
+        el.className = "item" + (x.added && x.sugar>=6 ? " flag-added" : "") + (x._new ? " just-added":"");
+        x._new = false;
+        el.innerHTML =
+          '<span class="thumb" style="background:'+(x.bg||'var(--line-2)')+'">'+x.emoji+'</span>'+
+          '<span class="body"><span class="n">'+x.name+(x.added && x.sugar>=6 ? '<span class="pill-added">+SUGAR</span>':'')+'</span>'+
+            '<span class="sub"><span class="q">'+x.p+'P</span> · '+x.c+'C · '+x.f+'F · '+x.qty+'</span></span>'+
+          '<span class="kc">'+nf(x.kcal)+'<small>KCAL</small></span>';
+        group.appendChild(el);
+      });
+      host.appendChild(group);
+    });
+  }
+
+  // ---- add food ----
+  var toastT;
+  function toast(msg){
+    var el = $("#toast"); $("#toastMsg").textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastT); toastT = setTimeout(function(){el.classList.remove("show");},1900);
+  }
+  function addFood(f){
+    var copy = Object.assign({}, f, {_new:true});
+    log.push(copy);
+    render();
+    toast("Added " + f.name + "  ·  " + f.kcal + " kcal");
+  }
+
+  // ---- quick chips ----
+  function buildChips(){
+    var host = $("#quickChips");
+    host.innerHTML = "";
+    quickFoods.forEach(function(f,i){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "chip-food";
+      b.innerHTML = '<span class="e">'+f.emoji+'</span>'+f.name+' <span class="add">+</span>';
+      b.addEventListener("click", function(){ addFood(f); });
+      host.appendChild(b);
+    });
+  }
+
+  // ---- weight chart ----
+  function drawWeight(){
+    var svg = $("#weightChart");
+    var W=340,H=150, pad={l:8,r:8,t:14,b:20};
+    var data = [260,254,248,243,239,234,228,223,219,214,210,207,205];
+    var labels = ["Mar","","May","","Jul","","Sep"];
+    var min=190, max=262;
+    var iw = W-pad.l-pad.r, ih=H-pad.t-pad.b;
+    function X(i){return pad.l + i/(data.length-1)*iw;}
+    function Y(v){return pad.t + (max-v)/(max-min)*ih;}
+    var line="", area="M"+X(0)+" "+Y(data[0]);
+    data.forEach(function(v,i){ line += (i?" L":"M")+X(i)+" "+Y(v); if(i)area+=" L"+X(i)+" "+Y(v); });
+    area += " L"+X(data.length-1)+" "+(pad.t+ih)+" L"+X(0)+" "+(pad.t+ih)+" Z";
+    var goalY = Y(195);
+    var grid="";
+    [220,240,260].forEach(function(g){ var y=Y(g); grid+='<line x1="'+pad.l+'" y1="'+y+'" x2="'+(W-pad.r)+'" y2="'+y+'" stroke="var(--line-2)" stroke-width="1"/>'; });
+    svg.innerHTML =
+      '<defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1">'+
+        '<stop offset="0" stop-color="var(--accent)" stop-opacity=".28"/>'+
+        '<stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>'+
+      grid+
+      '<line x1="'+pad.l+'" y1="'+goalY+'" x2="'+(W-pad.r)+'" y2="'+goalY+'" stroke="var(--carbs)" stroke-width="1.4" stroke-dasharray="4 4"/>'+
+      '<text x="'+(W-pad.r)+'" y="'+(goalY-5)+'" text-anchor="end" font-size="9.5" font-weight="700" fill="var(--carbs)" font-family="Hanken Grotesk,sans-serif">Goal 195</text>'+
+      '<path d="'+area+'" fill="url(#wg)"/>'+
+      '<path d="'+line+'" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'+
+      '<circle cx="'+X(data.length-1)+'" cy="'+Y(data[data.length-1])+'" r="4.5" fill="var(--accent)" stroke="var(--card)" stroke-width="2.5"/>'+
+      labels.map(function(l,i){ return l?'<text x="'+X(i*2)+'" y="'+(H-5)+'" text-anchor="middle" font-size="9.5" fill="var(--ink-3)" font-family="Hanken Grotesk,sans-serif">'+l+'</text>':''; }).join("");
+  }
+
+  // ---- tabs ----
+  function showTab(name){
+    $$(".tab").forEach(function(t){ t.classList.toggle("active", t.getAttribute("data-tab")===name); });
+    $$(".view").forEach(function(v){ v.hidden = (v.id !== "view-"+name); });
+    $("#screen").scrollTop = 0;
+    if(name==="progress") drawWeight();
+  }
+  $$(".tab").forEach(function(t){ t.addEventListener("click", function(){ showTab(t.getAttribute("data-tab")); }); });
+  $$('[data-goto]').forEach(function(el){
+    function go(){ showTab(el.getAttribute("data-goto")); }
+    el.addEventListener("click", go);
+    el.addEventListener("keydown", function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); go(); } });
+  });
+  $$('[data-template]').forEach(function(b){ b.addEventListener("click", function(){ addFood(templates[b.getAttribute("data-template")]); showTab("today"); }); });
+  $$('[data-cap]').forEach(function(b){ b.addEventListener("click", function(){ toast(b.getAttribute("data-cap")+" — camera/mic would open here"); }); });
+
+  // ---- theme toggle ----
+  var themeBtn = $("#themeBtn");
+  themeBtn.addEventListener("click", function(){
+    var cur = document.documentElement.getAttribute("data-theme");
+    var next;
+    if(cur){ next = cur==="dark"?"light":"dark"; }
+    else { next = window.matchMedia("(prefers-color-scheme: dark)").matches ? "light" : "dark"; }
+    document.documentElement.setAttribute("data-theme", next);
+    $("#themeLbl").textContent = next==="dark" ? "Light" : "Dark";
+    if(!$("#view-progress").hidden) drawWeight();
+  });
+
+  // init
+  buildChips();
+  render();
+})();
+</script>
+
+</body>
+</html>
