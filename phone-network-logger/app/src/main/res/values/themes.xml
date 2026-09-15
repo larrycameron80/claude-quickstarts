@@ -1,0 +1,4 @@
+<resources>
+    <!-- Base theme; the Compose UI supplies its own Material3 color scheme at runtime. -->
+    <style name="Theme.NetLogger" parent="android:Theme.Material.NoActionBar" />
+</resources>
