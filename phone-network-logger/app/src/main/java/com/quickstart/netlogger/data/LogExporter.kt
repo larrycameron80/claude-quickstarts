@@ -24,7 +24,7 @@ object LogExporter {
         val file = File(dir, "netlogger-${fileStamp.format(Date())}.csv")
 
         file.bufferedWriter().use { out ->
-            out.write("timestamp,kind,domain,app,package,uid,remote,protocol,blocked,category\n")
+            out.write("timestamp,kind,domain,app,package,uid,remote,remote_port,protocol,blocked,category\n")
             events.forEach { e ->
                 out.write(
                     listOf(
@@ -35,6 +35,7 @@ object LogExporter {
                         e.packageName.orEmpty(),
                         e.uid.toString(),
                         e.remoteAddress.orEmpty(),
+                        e.remotePort.toString(),
                         e.protocol,
                         e.blocked.toString(),
                         e.category,

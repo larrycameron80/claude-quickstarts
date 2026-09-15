@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.quickstart.netlogger.blocklist.BlocklistManager
 import com.quickstart.netlogger.data.AppDatabase
 import com.quickstart.netlogger.data.LogExporter
+import com.quickstart.netlogger.settings.CaptureMode
 import com.quickstart.netlogger.settings.ResolverConfig
 import com.quickstart.netlogger.settings.SettingsManager
 import com.quickstart.netlogger.vpn.NetLoggerVpnService
@@ -28,6 +29,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val resolver: StateFlow<ResolverConfig> = settingsManager.resolver
     val blockedApps: StateFlow<Set<String>> = settingsManager.blockedApps
     val bypassedApps: StateFlow<Set<String>> = settingsManager.bypassedApps
+    val captureMode: StateFlow<CaptureMode> = settingsManager.captureMode
 
     val totalCount = dao.totalCount().started(0)
     val blockedCount = dao.blockedCount().started(0)
@@ -42,6 +44,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setAppBlocked(pkg: String, blocked: Boolean) = settingsManager.setAppBlocked(pkg, blocked)
 
     fun setAppBypassed(pkg: String, bypassed: Boolean) = settingsManager.setAppBypassed(pkg, bypassed)
+
+    fun setCaptureMode(mode: CaptureMode) = settingsManager.setCaptureMode(mode)
 
     fun clearLogs() = viewModelScope.launch { dao.clear() }
 

@@ -31,8 +31,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.content.ContextCompat
+import com.quickstart.netlogger.settings.SettingsManager
 import com.quickstart.netlogger.ui.DashboardScreen
 import com.quickstart.netlogger.ui.MainViewModel
+import com.quickstart.netlogger.ui.OnboardingScreen
 import com.quickstart.netlogger.ui.PrivacyScreen
 import com.quickstart.netlogger.ui.PrivacyViewModel
 import com.quickstart.netlogger.ui.SettingsScreen
@@ -62,15 +64,25 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         maybeRequestNotificationPermission()
 
+        val settings = SettingsManager.get(this)
+
         setContent {
             NetLoggerTheme {
                 Surface {
-                    NetLoggerRoot(
-                        mainViewModel = mainViewModel,
-                        privacyViewModel = privacyViewModel,
-                        onEnableCapture = ::enableCapture,
-                        onDisableCapture = { NetLoggerVpnService.stop(this) },
-                    )
+                    var onboarded by remember { mutableStateOf(settings.isOnboardingSeen()) }
+                    if (!onboarded) {
+                        OnboardingScreen(onDone = {
+                            settings.setOnboardingSeen()
+                            onboarded = true
+                        })
+                    } else {
+                        NetLoggerRoot(
+                            mainViewModel = mainViewModel,
+                            privacyViewModel = privacyViewModel,
+                            onEnableCapture = ::enableCapture,
+                            onDisableCapture = { NetLoggerVpnService.stop(this) },
+                        )
+                    }
                 }
             }
         }

@@ -8,6 +8,17 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class ResolverMode { UDP, DOH }
 
 /**
+ * How much traffic the capture engine routes into the TUN.
+ *
+ *  - [DNS_ONLY]: the default. Only DNS is inspected; all other traffic keeps flowing over
+ *    the normal network untouched. Proven, low-risk, and never bottlenecks the connection.
+ *  - [FULL]: routes all IPv4 traffic through a userspace forwarder so **every** TCP/UDP
+ *    connection is logged and port scans are detected. Heavier, and the userspace
+ *    forwarder is the experimental part of the app (see the README).
+ */
+enum class CaptureMode { DNS_ONLY, FULL }
+
+/**
  * The upstream DNS resolver the capture engine forwards allowed queries to.
  *
  *  - [ResolverMode.UDP]: classic plaintext DNS to the given IPs (fast, unencrypted).
@@ -41,10 +52,14 @@ class SettingsManager private constructor(context: Context) {
     private val _bypassedApps = MutableStateFlow(prefs.getStringSet(KEY_BYPASSED_APPS, emptySet())!!.toSet())
     val bypassedApps: StateFlow<Set<String>> = _bypassedApps.asStateFlow()
 
+    private val _captureMode = MutableStateFlow(readCaptureMode())
+    val captureMode: StateFlow<CaptureMode> = _captureMode.asStateFlow()
+
     // --- Hot-path getters (used by the VPN service) ---
     fun currentResolver(): ResolverConfig = _resolver.value
     fun isAppBlocked(pkg: String): Boolean = pkg in _blockedApps.value
     fun isAppBypassed(pkg: String): Boolean = pkg in _bypassedApps.value
+    fun currentCaptureMode(): CaptureMode = _captureMode.value
 
     // --- Mutations (used by the UI) ---
     fun setResolver(config: ResolverConfig) {
@@ -70,6 +85,19 @@ class SettingsManager private constructor(context: Context) {
         if (bypassed) setAppBlocked(pkg, false)
     }
 
+    fun setCaptureMode(mode: CaptureMode) {
+        prefs.edit().putString(KEY_CAPTURE_MODE, mode.name).apply()
+        _captureMode.value = mode
+    }
+
+    /** First-run onboarding: shown once, then dismissed permanently. */
+    fun isOnboardingSeen(): Boolean = prefs.getBoolean(KEY_ONBOARDING, false)
+    fun setOnboardingSeen() = prefs.edit().putBoolean(KEY_ONBOARDING, true).apply()
+
+    private fun readCaptureMode(): CaptureMode =
+        runCatching { CaptureMode.valueOf(prefs.getString(KEY_CAPTURE_MODE, CaptureMode.DNS_ONLY.name)!!) }
+            .getOrDefault(CaptureMode.DNS_ONLY)
+
     private fun mutate(set: Set<String>, pkg: String, present: Boolean): Set<String> =
         if (present) set + pkg else set - pkg
 
@@ -88,6 +116,8 @@ class SettingsManager private constructor(context: Context) {
         private const val KEY_DOH = "resolver_doh"
         private const val KEY_BLOCKED_APPS = "blocked_apps"
         private const val KEY_BYPASSED_APPS = "bypassed_apps"
+        private const val KEY_CAPTURE_MODE = "capture_mode"
+        private const val KEY_ONBOARDING = "onboarding_seen"
 
         /** Common DNS-over-HTTPS endpoints offered as presets in the UI. */
         val DOH_PRESETS = linkedMapOf(

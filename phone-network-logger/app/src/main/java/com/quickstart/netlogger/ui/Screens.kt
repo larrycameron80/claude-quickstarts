@@ -19,7 +19,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -51,8 +53,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.quickstart.netlogger.data.ConnectionEvent
+import com.quickstart.netlogger.data.EventCategory
+import com.quickstart.netlogger.data.EventKind
 import com.quickstart.netlogger.privacy.AppPermissionInfo
 import com.quickstart.netlogger.privacy.SensitiveCategory
+import com.quickstart.netlogger.settings.CaptureMode
 import com.quickstart.netlogger.settings.ResolverMode
 import com.quickstart.netlogger.settings.SettingsManager
 import java.text.SimpleDateFormat
@@ -77,6 +82,8 @@ fun DashboardScreen(
     val total by vm.totalCount.collectAsStateWithLifecycle()
     val blocked by vm.blockedCount.collectAsStateWithLifecycle()
     val blocklist by vm.blocklist.collectAsStateWithLifecycle()
+    val captureMode by vm.captureMode.collectAsStateWithLifecycle()
+    val fullCapture = captureMode == CaptureMode.FULL
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -95,13 +102,22 @@ fun DashboardScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (running) {
-                            "Inspecting DNS for every app and sinkholing trackers."
-                        } else {
-                            "Turn on to route DNS through the logger. Android will ask for VPN permission."
+                        when {
+                            running && fullCapture ->
+                                "Full capture: logging every connection and watching for port scans."
+                            running ->
+                                "Inspecting DNS for every app and sinkholing trackers."
+                            else ->
+                                "Turn on to route traffic through the logger. Android will ask for VPN permission."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Mode: " + if (fullCapture) "Full capture" else "DNS only",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                     )
                     Spacer(Modifier.height(16.dp))
                     if (running) {
@@ -133,10 +149,11 @@ fun DashboardScreen(
         item {
             InfoBanner(
                 "How it works",
-                "This logger uses Android's VpnService to route DNS locally — no root needed. " +
-                    "It records every domain each app resolves and blocks trackers by returning " +
-                    "NXDOMAIN. Full packet/byte capture and non-DNS flows require the native " +
-                    "forwarder described in the project README.",
+                "This logger uses Android's VpnService — no root needed. In DNS-only mode it " +
+                    "records every domain each app resolves and blocks trackers by returning " +
+                    "NXDOMAIN. Switch to Full capture in Settings to also log every TCP/UDP " +
+                    "connection and detect port scans, relaying traffic through a userspace " +
+                    "forwarder so your connection keeps working.",
             )
         }
     }
@@ -164,7 +181,7 @@ fun TrafficScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             }
         }
         if (events.isEmpty()) {
-            EmptyState("No DNS activity captured yet.\nStart capture from the Dashboard.")
+            EmptyState("No activity captured yet.\nStart capture from the Dashboard.")
         } else {
             LazyColumn(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 4.dp, 16.dp, 16.dp),
@@ -178,27 +195,51 @@ fun TrafficScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
 
 @Composable
 private fun EventRow(event: ConnectionEvent) {
+    val isScan = event.kind == EventKind.PORT_SCAN
+    val isConnection = event.category == EventCategory.CONNECTION
+    val accent = when {
+        isScan -> Color(0xFFB4234B)
+        event.blocked -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.primary
+    }
+    // Primary line: the domain for DNS, remote endpoint for connections, alert for scans.
+    val title = when {
+        isScan -> "⚠ Port scan by ${event.appLabel ?: "app"}"
+        event.domain != null -> event.domain
+        event.remoteAddress != null -> "${event.remoteAddress}:${event.remotePort}"
+        else -> "(unknown)"
+    }
+    val subtitle = when {
+        isScan -> event.domain ?: "many ports contacted"
+        isConnection -> "${event.appLabel ?: "unknown app"}  ·  ${event.protocol}"
+        else -> buildString {
+            append(event.appLabel ?: "unknown app")
+            event.remoteAddress?.let { append("  →  $it") }
+        }
+    }
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = if (event.blocked) Icons.Filled.Block else Icons.Filled.CheckCircle,
+                imageVector = when {
+                    isScan -> Icons.Filled.PrivacyTip
+                    event.blocked -> Icons.Filled.Block
+                    isConnection -> Icons.Filled.Wifi
+                    else -> Icons.Filled.CheckCircle
+                },
                 contentDescription = null,
-                tint = if (event.blocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                tint = accent,
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    event.domain ?: "(unknown)",
+                    title,
                     fontWeight = FontWeight.SemiBold,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = if (isScan) FontFamily.Default else FontFamily.Monospace,
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    buildString {
-                        append(event.appLabel ?: "unknown app")
-                        event.remoteAddress?.let { append("  →  $it") }
-                    },
+                    subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 )
@@ -503,6 +544,8 @@ fun SettingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val blockedApps by vm.blockedApps.collectAsStateWithLifecycle()
     val bypassedApps by vm.bypassedApps.collectAsStateWithLifecycle()
     val apps by vm.trafficByApp.collectAsStateWithLifecycle()
+    val captureMode by vm.captureMode.collectAsStateWithLifecycle()
+    val running by vm.captureRunning.collectAsStateWithLifecycle()
     var udpText by rememberSaveable(resolver.mode) { mutableStateOf(resolver.udpServers.joinToString(", ")) }
     var dohText by rememberSaveable(resolver.mode) { mutableStateOf(resolver.dohUrl) }
 
@@ -512,6 +555,35 @@ fun SettingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { ScreenTitle("Settings") }
+
+        item { SectionHeader("Capture mode") }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(8.dp)) {
+                    ResolverOption(
+                        selected = captureMode == CaptureMode.DNS_ONLY,
+                        title = "DNS only (recommended)",
+                        subtitle = "Logs every domain and blocks trackers. Other traffic is untouched.",
+                        onClick = { vm.setCaptureMode(CaptureMode.DNS_ONLY) },
+                    )
+                    ResolverOption(
+                        selected = captureMode == CaptureMode.FULL,
+                        title = "Full capture (experimental)",
+                        subtitle = "Logs every TCP/UDP connection and detects port scans by routing all " +
+                            "IPv4 traffic through a userspace forwarder. Heavier on battery.",
+                        onClick = { vm.setCaptureMode(CaptureMode.FULL) },
+                    )
+                    if (running) {
+                        Text(
+                            "Restart capture from the Dashboard to apply a mode change.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
 
         item { SectionHeader("Upstream resolver") }
         item {
@@ -639,6 +711,73 @@ private fun ResolverOption(selected: Boolean, title: String, subtitle: String, o
                 subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            )
+        }
+    }
+}
+
+/* ---------------------------------------------------------------------------
+ * First-run onboarding
+ * ------------------------------------------------------------------------- */
+
+@Composable
+fun OnboardingScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            Text(
+                "Network Logger",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        item {
+            Text(
+                "A private, on-device look at what every app on your phone talks to — no root, " +
+                    "nothing leaves your device.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+            )
+        }
+        item { OnboardingPoint("🛡", "Block trackers", "Lookups to known trackers are sinkholed, so those connections are never made.") }
+        item { OnboardingPoint("📇", "See every connection", "DNS-only mode logs each domain; Full capture logs every TCP/UDP connection and flags port scans.") }
+        item { OnboardingPoint("🔍", "Privacy inventory", "See which installed apps can reach the mic, camera, location and more, ranked by risk.") }
+        item {
+            OnboardingPoint(
+                "⚖️",
+                "Honest about limits",
+                "A sandboxed app can't detect the moment another app uses the mic or camera — that " +
+                    "needs privileged system access Android doesn't grant. Use the OS privacy dashboard for that.",
+            )
+        }
+        item {
+            Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
+                Text("Get started")
+            }
+        }
+        item {
+            Text(
+                "Use only on devices you own or are authorized to manage.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun OnboardingPoint(emoji: String, title: String, body: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(emoji, style = MaterialTheme.typography.headlineSmall)
+        Column {
+            Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+            Text(
+                body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
             )
         }
     }
